@@ -14,7 +14,7 @@ const getSafeCacheHelper = () => {
 const invalidateTenantContextCache = async (tenantId) => {
   if (!tenantId) return;
   const ch = getSafeCacheHelper();
-  if (ch) await ch.del(`tenant_ctx:${tenantId}`).catch(() => {});
+  if (ch) await ch.del(`tenant_ctx:${tenantId}`).catch(() => { });
 };
 
 /**
@@ -29,7 +29,7 @@ const resolveTenantContext = async (req, res, next) => {
 
     const tenantId = req.user.tenantId;
     if (!tenantId) {
-      throw ApiError.forbidden('User is not associated with any registered jewelry shop tenant');
+      throw ApiError.forbidden('User is not associated with any registered jewellery shop tenant');
     }
 
     // Reject spoofed tenant headers if client attempted to pass a mismatched tenantId
@@ -42,19 +42,28 @@ const resolveTenantContext = async (req, res, next) => {
     const cacheKey = `tenant_ctx:${tenantId}`;
     const cacheHelper = useCache ? getSafeCacheHelper() : null;
 
+    const runInTenantTx = async (fn) => {
+      if (typeof prisma.withTenantContext === 'function') {
+        return await prisma.withTenantContext(tenantId, fn);
+      }
+      return await fn(prisma);
+    };
+
     let tenant = cacheHelper ? await cacheHelper.get(cacheKey).catch(() => null) : null;
     if (!tenant) {
-      tenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        include: {
-          settings: true,
-          subscription: {
-            include: { plan: true }
+      tenant = await runInTenantTx((tx) =>
+        tx.tenant.findUnique({
+          where: { id: tenantId },
+          include: {
+            settings: true,
+            subscription: {
+              include: { plan: true }
+            }
           }
-        }
-      });
+        })
+      );
       if (tenant && cacheHelper) {
-        await cacheHelper.set(cacheKey, tenant, TENANT_CTX_TTL).catch(() => {});
+        await cacheHelper.set(cacheKey, tenant, TENANT_CTX_TTL).catch(() => { });
       }
     }
 
@@ -68,18 +77,20 @@ const resolveTenantContext = async (req, res, next) => {
 
     let membership = null;
     if (req.user.role !== 'user') {
-      membership = await prisma.tenantMembership.findUnique({
-        where: {
-          tenantId_userId: {
-            tenantId: tenant.id,
-            userId: req.user.id
+      membership = await runInTenantTx((tx) =>
+        tx.tenantMembership.findUnique({
+          where: {
+            tenantId_userId: {
+              tenantId: tenant.id,
+              userId: req.user.id
+            }
+          },
+          include: {
+            tenantRole: true,
+            primaryBranch: true
           }
-        },
-        include: {
-          tenantRole: true,
-          primaryBranch: true
-        }
-      });
+        })
+      );
 
       if (!membership || !membership.isActive || membership.terminatedAt) {
         throw ApiError.forbidden('Your staff access to this shop has been revoked or deactivated');

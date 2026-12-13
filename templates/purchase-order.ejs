@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Purchase Order - <%= po.poNumber %></title>
+    <title>Purchase Order - <%= po.poNumber %>
+    </title>
     <style>
         :root {
             --primary: #2C3E50;
@@ -165,10 +167,26 @@
             background-color: var(--bg-light);
         }
 
-        .col-sl { width: 40px; text-align: center; }
-        .col-qty { width: 80px; text-align: center; }
-        .col-price { width: 120px; text-align: right; }
-        .col-total { width: 140px; text-align: right; font-weight: bold; }
+        .col-sl {
+            width: 40px;
+            text-align: center;
+        }
+
+        .col-qty {
+            width: 80px;
+            text-align: center;
+        }
+
+        .col-price {
+            width: 120px;
+            text-align: right;
+        }
+
+        .col-total {
+            width: 140px;
+            text-align: right;
+            font-weight: bold;
+        }
 
         .total-section {
             display: flex;
@@ -250,137 +268,181 @@
         }
     </style>
 </head>
+
 <body>
     <div class="po-container">
-        <% const biz = (typeof snapshot !== 'undefined' && snapshot) ? snapshot : ((typeof store !== 'undefined' && store) ? store : {}); %>
-        <!-- Header -->
-        <div class="header">
-            <div class="logo-section">
-                <h1><%= (biz.businessName || biz.name || 'JEWELRY STORE').toUpperCase() %></h1>
-                <p><%= biz.branchName ? biz.branchName + (biz.branchCode ? ' (' + biz.branchCode + ')' : '') : 'Purchase Order & Procurement' %></p>
-            </div>
-            <div class="po-title">
-                <h2>Purchase Order</h2>
-            </div>
-        </div>
-
-        <!-- Meta Bar -->
-        <div class="meta-bar">
-            <div class="meta-item">
-                <label>PO #</label>
-                <span><%= po.poNumber %></span>
-            </div>
-            <div class="meta-item">
-                <label>Date</label>
-                <span><%= new Date(po.purchaseDate).toLocaleDateString('en-IN') %></span>
-            </div>
-            <div class="meta-item">
-                <label>Terms</label>
-                <span>Net 30</span>
-            </div>
-            <div class="meta-item" style="text-align: right;">
-                <label>Status</label>
-                <span><%= po.status.toUpperCase() %></span>
-            </div>
-        </div>
-
-        <!-- Addresses -->
-        <div class="address-section">
-            <div class="address-box">
-                <h3>Billing Address</h3>
-                <div class="address-content">
-                    <strong><%= biz.businessName || biz.name %></strong>
-                    <%= biz.address %><br>
-                    <%= biz.city || '' %><%= biz.state ? ', ' + biz.state : '' %><%= biz.pincode ? ' - ' + biz.pincode : '' %><br>
-                    <% if (biz.gstin) { %>GSTIN: <%= biz.gstin %><br><% } %>
-                    Tel: <%= biz.phone || 'N/A' %>
+        <% const biz=(typeof snapshot !=='undefined' && snapshot) ? snapshot : ((typeof store !=='undefined' && store) ?
+            store : {}); %>
+            <!-- Header -->
+            <div class="header">
+                <div class="logo-section">
+                    <h1>
+                        <%= (biz.businessName || biz.name || 'jewellery STORE' ).toUpperCase() %>
+                    </h1>
+                    <p>
+                        <%= biz.branchName ? biz.branchName + (biz.branchCode ? ' (' + biz.branchCode + ')' : '' )
+                            : 'Purchase Order & Procurement' %>
+                    </p>
+                </div>
+                <div class="po-title">
+                    <h2>Purchase Order</h2>
                 </div>
             </div>
-            <div class="address-box">
-                <h3>Vendor Address</h3>
-                <div class="address-content">
-                    <strong><%= po.vendor.name %></strong>
-                    <%= po.vendor.address || 'Address not listed' %><br>
-                    GSTIN: <%= po.vendor.gstin || 'N/A' %><br>
-                    Tel: <%= po.vendor.phone %>
-                </div>
-            </div>
-            <div class="address-box">
-                <h3>Shipping Address</h3>
-                <div class="address-content">
-                    <strong><%= biz.branchName || biz.name %> Warehouse</strong>
-                    <%= biz.address %><br>
-                    <%= biz.city || '' %><%= biz.state ? ', ' + biz.state : '' %><%= biz.pincode ? ' - ' + biz.pincode : '' %><br>
-                    Attn: Procurement Dept.
-                </div>
-            </div>
-        </div>
 
-        <!-- Items Table -->
-        <table>
-            <thead>
-                <tr>
-                    <th class="col-sl">SL.</th>
-                    <th>Item Description</th>
-                    <th class="col-qty">Quantity</th>
-                    <th class="col-price">Unit Price</th>
-                    <th class="col-total">Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                <% po.items.forEach((item, index) => { %>
-                    <tr class="<%= index % 2 === 1 ? 'alt-row' : '' %>">
-                        <td class="col-sl"><%= index + 1 %></td>
-                        <td>
-                            <strong><%= item.product ? item.product.name : 'Deleted Product' %></strong><br>
-                            <span style="font-size: 9px; color: var(--text-muted);">SKU: <%= item.product ? item.product.sku : 'N/A' %> | Category: <%= item.product ? item.product.category : 'N/A' %></span>
-                        </td>
-                        <td class="col-qty"><%= item.quantity %></td>
-                        <td class="col-price">₹<%= Number(item.unitPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }) %></td>
-                        <td class="col-total">₹<%= Number(item.totalPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }) %></td>
+            <!-- Meta Bar -->
+            <div class="meta-bar">
+                <div class="meta-item">
+                    <label>PO #</label>
+                    <span>
+                        <%= po.poNumber %>
+                    </span>
+                </div>
+                <div class="meta-item">
+                    <label>Date</label>
+                    <span>
+                        <%= new Date(po.purchaseDate).toLocaleDateString('en-IN') %>
+                    </span>
+                </div>
+                <div class="meta-item">
+                    <label>Terms</label>
+                    <span>Net 30</span>
+                </div>
+                <div class="meta-item" style="text-align: right;">
+                    <label>Status</label>
+                    <span>
+                        <%= po.status.toUpperCase() %>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Addresses -->
+            <div class="address-section">
+                <div class="address-box">
+                    <h3>Billing Address</h3>
+                    <div class="address-content">
+                        <strong>
+                            <%= biz.businessName || biz.name %>
+                        </strong>
+                        <%= biz.address %><br>
+                            <%= biz.city || '' %>
+                                <%= biz.state ? ', ' + biz.state : '' %>
+                                    <%= biz.pincode ? ' - ' + biz.pincode : '' %><br>
+                                        <% if (biz.gstin) { %>GSTIN: <%= biz.gstin %><br>
+                                                <% } %>
+                                                    Tel: <%= biz.phone || 'N/A' %>
+                    </div>
+                </div>
+                <div class="address-box">
+                    <h3>Vendor Address</h3>
+                    <div class="address-content">
+                        <strong>
+                            <%= po.vendor.name %>
+                        </strong>
+                        <%= po.vendor.address || 'Address not listed' %><br>
+                            GSTIN: <%= po.vendor.gstin || 'N/A' %><br>
+                                Tel: <%= po.vendor.phone %>
+                    </div>
+                </div>
+                <div class="address-box">
+                    <h3>Shipping Address</h3>
+                    <div class="address-content">
+                        <strong>
+                            <%= biz.branchName || biz.name %> Warehouse
+                        </strong>
+                        <%= biz.address %><br>
+                            <%= biz.city || '' %>
+                                <%= biz.state ? ', ' + biz.state : '' %>
+                                    <%= biz.pincode ? ' - ' + biz.pincode : '' %><br>
+                                        Attn: Procurement Dept.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Items Table -->
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-sl">SL.</th>
+                        <th>Item Description</th>
+                        <th class="col-qty">Quantity</th>
+                        <th class="col-price">Unit Price</th>
+                        <th class="col-total">Total</th>
                     </tr>
-                <% }); %>
-            </tbody>
-        </table>
-
-        <!-- Totals -->
-        <div class="total-section">
-            <div style="flex: 1; padding-top: 10px;">
-                <p style="margin: 0; font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Amount in Words:</p>
-                <p style="margin: 0; font-size: 11px; font-weight: bold; color: var(--primary);"><%= amountInWords %></p>
-            </div>
-            <table class="total-table">
-                <tr>
-                    <td>Subtotal:</td>
-                    <td style="text-align: right;">₹<%= Number(po.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }) %></td>
-                </tr>
-                <tr>
-                    <td>Tax (GST 3%):</td>
-                    <td style="text-align: right;">₹0.00</td>
-                </tr>
-                <tr class="grand-total-row">
-                    <td>TOTAL:</td>
-                    <td style="text-align: right;">₹<%= Number(po.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }) %></td>
-                </tr>
+                </thead>
+                <tbody>
+                    <% po.items.forEach((item, index)=> { %>
+                        <tr class="<%= index % 2 === 1 ? 'alt-row' : '' %>">
+                            <td class="col-sl">
+                                <%= index + 1 %>
+                            </td>
+                            <td>
+                                <strong>
+                                    <%= item.product ? item.product.name : 'Deleted Product' %>
+                                </strong><br>
+                                <span style="font-size: 9px; color: var(--text-muted);">SKU: <%= item.product ?
+                                        item.product.sku : 'N/A' %> | Category: <%= item.product ? item.product.category
+                                            : 'N/A' %></span>
+                            </td>
+                            <td class="col-qty">
+                                <%= item.quantity %>
+                            </td>
+                            <td class="col-price">₹<%= Number(item.unitPrice || 0).toLocaleString('en-IN', {
+                                    minimumFractionDigits: 2 }) %>
+                            </td>
+                            <td class="col-total">₹<%= Number(item.totalPrice || 0).toLocaleString('en-IN', {
+                                    minimumFractionDigits: 2 }) %>
+                            </td>
+                        </tr>
+                        <% }); %>
+                </tbody>
             </table>
-        </div>
 
-        <!-- Footer -->
-        <div class="footer">
-            <div class="terms">
-                <h4>Terms and Conditions:</h4>
-                <p>1. Please include the PO number on all invoices and packaging slips.</p>
-                <p>2. We reserve the right to reject items that do not meet quality standards.</p>
-                <p>3. Payments will be processed within 30 days of receiving a valid invoice and the goods.</p>
-                <p>4. This is a computer-generated document and serves as a formal agreement.</p>
-            </div>
-            <div class="signatures">
-                <div class="sig-box">
-                    <%= po.employee ? po.employee.name : 'Store Admin' %>
+            <!-- Totals -->
+            <div class="total-section">
+                <div style="flex: 1; padding-top: 10px;">
+                    <p style="margin: 0; font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Amount
+                        in Words:</p>
+                    <p style="margin: 0; font-size: 11px; font-weight: bold; color: var(--primary);">
+                        <%= amountInWords %>
+                    </p>
                 </div>
-                <div class="sig-label">Authorized Signatory</div>
+                <table class="total-table">
+                    <tr>
+                        <td>Subtotal:</td>
+                        <td style="text-align: right;">₹<%= Number(po.totalAmount || 0).toLocaleString('en-IN', {
+                                minimumFractionDigits: 2 }) %>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Tax (GST 3%):</td>
+                        <td style="text-align: right;">₹0.00</td>
+                    </tr>
+                    <tr class="grand-total-row">
+                        <td>TOTAL:</td>
+                        <td style="text-align: right;">₹<%= Number(po.totalAmount || 0).toLocaleString('en-IN', {
+                                minimumFractionDigits: 2 }) %>
+                        </td>
+                    </tr>
+                </table>
             </div>
-        </div>
+
+            <!-- Footer -->
+            <div class="footer">
+                <div class="terms">
+                    <h4>Terms and Conditions:</h4>
+                    <p>1. Please include the PO number on all invoices and packaging slips.</p>
+                    <p>2. We reserve the right to reject items that do not meet quality standards.</p>
+                    <p>3. Payments will be processed within 30 days of receiving a valid invoice and the goods.</p>
+                    <p>4. This is a computer-generated document and serves as a formal agreement.</p>
+                </div>
+                <div class="signatures">
+                    <div class="sig-box">
+                        <%= po.employee ? po.employee.name : 'Store Admin' %>
+                    </div>
+                    <div class="sig-label">Authorized Signatory</div>
+                </div>
+            </div>
     </div>
 </body>
+
 </html>

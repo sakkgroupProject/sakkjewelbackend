@@ -10,7 +10,7 @@
  *   E6. Financial Accounting Suite (Chart of Accounts, Journal/Contra Vouchers, Period Lock, Trial Balance, P&L, Balance Sheet, Aging)
  *   E7. GSTR-1 / GSTR-3B (Output GST - Returns - Eligible Input ITC) & Customer Gold Purchase Statement
  *   E8. Physical Stock Audit Sessions (Variance detection + approved reconciliation + Stock Aging)
- *   E9. Jewellery Manufacturing & Karigar Job-Work (Metal Issue, Wastage Guardrail, Finish HUID Intake, Labour AP) & Tenant Data Export
+ *   E9. jewelry Manufacturing & Karigar Job-Work (Metal Issue, Wastage Guardrail, Finish HUID Intake, Labour AP) & Tenant Data Export
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -234,7 +234,7 @@ test('E3: CreditMemo deletion protection on partially used Advance & Dynamic Pro
   harness.resetAll();
   const { shop, customer } = await seedTenantEnvironment();
 
-  // Dynamic GST: 18% service/imitation item vs default 3% gold jewellery
+  // Dynamic GST: 18% service/imitation item vs default 3% gold jewelry
   const item18Pct = await pricingService.calculateProductPrice(
     { tenantId: shop.tenant.id, gstRate: 18, makingChargeType: 'fixed', makingCharges: 1000 },
     null,

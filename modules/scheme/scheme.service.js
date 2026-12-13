@@ -148,8 +148,8 @@ const parseSchemeDetails = (scheme) => {
         metadata = {};
     }
 
-    const minMonthlyInstallment = metadata.minMonthlyInstallment != null 
-        ? Number(metadata.minMonthlyInstallment) 
+    const minMonthlyInstallment = metadata.minMonthlyInstallment != null
+        ? Number(metadata.minMonthlyInstallment)
         : Number(scheme.monthlyInstallment);
 
     let applicablePurities = metadata.applicablePurities;
@@ -174,12 +174,12 @@ const parseSchemeDetails = (scheme) => {
     const remainingMonths = Math.max(0, totalMonths - monthsPaid);
 
     // Weighted average purchase rate from ledger lots: Total Paid / Total Accumulated Grams
-    const weightedAverageRate = accumulatedGrams > 0 
-        ? Number((totalPaid / accumulatedGrams).toFixed(2)) 
+    const weightedAverageRate = accumulatedGrams > 0
+        ? Number((totalPaid / accumulatedGrams).toFixed(2))
         : 0;
 
-    const kycType = (metadata.panNumber || scheme.customer?.panNumber) && metadata.aadhaarNumber 
-        ? 'PAN & AADHAAR' 
+    const kycType = (metadata.panNumber || scheme.customer?.panNumber) && metadata.aadhaarNumber
+        ? 'PAN & AADHAAR'
         : ((metadata.panNumber || scheme.customer?.panNumber) ? 'PAN' : (metadata.aadhaarNumber ? 'AADHAAR' : 'KYC_VERIFIED'));
 
     // Format installments with 4-decimal precision for gramsCredited and calculate months covered by each receipt
@@ -187,8 +187,8 @@ const parseSchemeDetails = (scheme) => {
         const instAmount = Number(inst.amount || 0);
         const monthsCovered = monthlyInstallment > 0 ? Math.round(instAmount / monthlyInstallment) : 1;
         const rawDate = inst.date || inst.paymentDate || inst.paidAt || inst.createdAt;
-        const staffName = inst.collectedByName 
-            || inst.collectedBy?.name 
+        const staffName = inst.collectedByName
+            || inst.collectedBy?.name
             || (inst.notes && inst.notes.match(/Collected by ([^)]+)/)?.[1])
             || null;
         return {
@@ -278,7 +278,7 @@ const enrollCustomer = async (data) => {
         if (store && store.metadata && typeof store.metadata === 'object') {
             storeSchemeSettings = store.metadata.schemeSettings || {};
         }
-    } catch (e) {}
+    } catch (e) { }
 
     const resolvedStoreId = store?.id || null;
     const resolvedShopCode = store?.shop_id || data.shop_id || 'ONLINE';
@@ -287,7 +287,7 @@ const enrollCustomer = async (data) => {
     const totalMonths = data.totalMonths
         ? Number(data.totalMonths)
         : (storeSchemeSettings.totalMonths || 11);
-    
+
     // Dynamic Minimum monthly installment entered by admin/superadmin
     // Priority: enrollment-specific override > store setting > fallback 1000
     const storeMinInstallment = storeSchemeSettings.minMonthlyInstallment || 1000;
@@ -382,7 +382,7 @@ const enrollCustomer = async (data) => {
     // KYC check: PAN OR Aadhaar - ANY ONE is needed
     const panNumber = (data.panNumber || customer.panNumber || '').trim();
     const aadhaarNumber = (data.aadhaarNumber || '').trim();
-    
+
     if (!panNumber && !aadhaarNumber && !data.aadhaarVerified) {
         throw new Error('KYC Requirement: Either PAN Card or Aadhaar Card is required for scheme enrollment (any one is mandatory).');
     }
@@ -483,15 +483,15 @@ const enrollCustomer = async (data) => {
             schemeId: scheme.id,
             action: 'ENROLLMENT',
             description: `Enrolled in ${schemeType} Scheme (${purity || 'N/A'}) for ${totalMonths} months. Min EMI: ₹${minMonthlyInstallment}. Applicable Purities: ${applicablePurities.join(', ')}. KYC: ${metadata.kycProvided}.${data.performedByName ? ` Enrolled by ${data.performedByName}.` : ''}`,
-            details: { 
-                monthlyInstallment, 
+            details: {
+                monthlyInstallment,
                 minMonthlyInstallment,
-                purity, 
+                purity,
                 applicablePurities,
                 bonusPercentage: scheme.bonusPercentage,
-                kyc: { 
-                    pan: panNumber ? `****${panNumber.slice(-4)}` : null, 
-                    aadhaar: aadhaarNumber ? `****${aadhaarNumber.slice(-4)}` : null 
+                kyc: {
+                    pan: panNumber ? `****${panNumber.slice(-4)}` : null,
+                    aadhaar: aadhaarNumber ? `****${aadhaarNumber.slice(-4)}` : null
                 },
                 nominee: metadata.nominee,
                 metadata
@@ -505,7 +505,7 @@ const enrollCustomer = async (data) => {
         const payAmount = Number(data.firstInstallmentAmount || monthlyInstallment);
         const payMethod = data.paymentMethod || data.method || 'cash';
         const transId = data.transactionId || null;
-        
+
         const recordedResult = await recordInstallment(
             scheme.id,
             {
@@ -534,7 +534,7 @@ const enrollCustomer = async (data) => {
         where: { id: scheme.id },
         include: {
             customer: { select: { id: true, name: true, phone: true, email: true, panNumber: true } },
-            installments: { 
+            installments: {
                 orderBy: { createdAt: 'desc' },
                 include: { collectedBy: { select: { id: true, name: true, role: true, email: true } } }
             },
@@ -695,13 +695,13 @@ const recordInstallment = async (schemeId, paymentData, performedBy, userRole = 
 
         const newTotalPaid = Number(scheme.totalPaid) + amount;
         const monthsPaidCovered = Math.round(newTotalPaid / monthlyInstallment);
-        
+
         let newStatus = scheme.status;
         if (monthsPaidCovered >= totalMonths || newTotalPaid >= maxTotalPayable) {
             newStatus = 'matured';
         }
 
-        const newAccumulatedGrams = scheme.schemeType === 'GOLD' 
+        const newAccumulatedGrams = scheme.schemeType === 'GOLD'
             ? Number((Number(scheme.accumulatedGrams) + (gramsCredited || 0)).toFixed(4))
             : 0;
 
@@ -744,9 +744,9 @@ const recordInstallment = async (schemeId, paymentData, performedBy, userRole = 
             if (cashbookService.updateCashbookOnEventPrisma) {
                 try {
                     await cashbookService.updateCashbookOnEventPrisma(
-                        activeShopId, 
-                        amount, 
-                        paymentData.method, 
+                        activeShopId,
+                        amount,
+                        paymentData.method,
                         'sale',
                         tx
                     );
@@ -797,7 +797,7 @@ const recordInstallment = async (schemeId, paymentData, performedBy, userRole = 
             where: { id: scheme.id },
             include: {
                 customer: { select: { id: true, name: true, phone: true, email: true, panNumber: true } },
-                installments: { 
+                installments: {
                     orderBy: { createdAt: 'desc' },
                     include: { collectedBy: { select: { id: true, name: true, role: true, email: true } } }
                 },
@@ -908,7 +908,7 @@ const updateScheme = async (schemeId, updateData, performedBy, tenantId = null) 
         if (scheme.notes && scheme.notes.trim().startsWith('{')) {
             currentMetadata = JSON.parse(scheme.notes);
         }
-    } catch (e) {}
+    } catch (e) { }
 
     if (updateData.minMonthlyInstallment != null) {
         currentMetadata.minMonthlyInstallment = Number(updateData.minMonthlyInstallment);
@@ -1005,7 +1005,7 @@ const calculateRedemptionValue = (schemeRaw, quoteGoldRate = null, storeSettings
     if (!scheme) return { error: 'Scheme not found' };
 
     if (scheme.status === 'redeemed' || scheme.status === 'closed') {
-        return { 
+        return {
             isEligible: false,
             error: 'Scheme already redeemed or closed',
             status: scheme.status
@@ -1087,8 +1087,8 @@ const calculateRedemptionValue = (schemeRaw, quoteGoldRate = null, storeSettings
     const applicablePurities = scheme.applicablePurities || (scheme.purity ? [scheme.purity] : ['22K', '18K', '14K']);
 
     if (scheme.schemeType === 'GOLD') {
-        const remainingGrams = scheme.remainingGrams != null 
-            ? scheme.remainingGrams 
+        const remainingGrams = scheme.remainingGrams != null
+            ? scheme.remainingGrams
             : Number((accumulatedGrams - (Number(scheme.redeemedGrams) || 0)).toFixed(4));
 
         // STRICT USER RULE: NO extra bonus gold weight in grams in any tenure (only making charge discount)
@@ -1150,7 +1150,7 @@ const calculateRedemptionValue = (schemeRaw, quoteGoldRate = null, storeSettings
             schemeType: 'DIAMOND',
             minMonthlyInstallment,
             monthlyInstallment: Number(scheme.monthlyInstallment),
-            applicablePurities: ['Diamond Jewellery'],
+            applicablePurities: ['Diamond jewellery'],
             daysSinceEnrollment,
             canPurchaseNow,
             isOptimalClosureWindow,
@@ -1186,8 +1186,8 @@ const SCHEME_TERMS = [
     { id: 2, title: 'Payment Window', text: 'Monthly installments must be paid between the 1st and 10th of every month.' },
     { id: 3, title: 'Minimum Installment', text: 'The minimum monthly installment is defined dynamically by the store / Admin at enrollment.' },
     { id: 4, title: 'Payment Cap per Transaction', text: 'A maximum of 5 installments can be paid in a single transaction.' },
-    { id: 5, title: 'Maturity & Redemption Lock-in', text: 'Jewellery can be purchased after completion of 330 days from the scheme enrollment date.' },
-    { id: 6, title: 'Applicable Jewellery Purities', text: 'The applicable purities (e.g. 22K, 18K, 14K, 24K, 916) are configured dynamically by the Admin.' },
+    { id: 5, title: 'Maturity & Redemption Lock-in', text: 'jewellery can be purchased after completion of 330 days from the scheme enrollment date.' },
+    { id: 6, title: 'Applicable jewellery Purities', text: 'The applicable purities (e.g. 22K, 18K, 14K, 24K, 916) are configured dynamically by the Admin.' },
     { id: 7, title: 'Bullion Exclusion', text: 'The scheme is not applicable to 24K gold coins or gold bars unless explicitly approved.' },
     { id: 8, title: 'Rate Freezing', text: 'The gold rate will be frozen at the time of each installment payment.' },
     { id: 9, title: 'Mandatory PAN for Large Purchases', text: 'A PAN card is mandatory for purchases exceeding ₹2,00,000, subject to applicable laws.' },
@@ -1327,7 +1327,7 @@ const closeSchemeWithOTP = async (schemeId, otp, managementOtp, closureData, per
                     await otpService.verifyOTP(phone, String(managementOtp).trim(), true);
                     isMgmtValid = true;
                     break;
-                } catch (e2) {}
+                } catch (e2) { }
             }
         }
         if (!isMgmtValid && !mgmtVerified) {
@@ -1404,8 +1404,8 @@ const closeSchemeWithOTP = async (schemeId, otp, managementOtp, closureData, per
     });
 
     if (cacheHelper) {
-        await cacheHelper.del(`scheme_customer_verified_${scheme.id}`).catch(() => {});
-        await cacheHelper.del(`scheme_mgmt_verified_${scheme.id}`).catch(() => {});
+        await cacheHelper.del(`scheme_customer_verified_${scheme.id}`).catch(() => { });
+        await cacheHelper.del(`scheme_mgmt_verified_${scheme.id}`).catch(() => { });
     }
 
     return { scheme: updated, quote };
@@ -1432,7 +1432,7 @@ const verifyClosureOTP = async (schemeId, otp, performedBy = null, tenantId = nu
             details: { phoneEnding: scheme.customer.phone.slice(-4) },
             performedById: performedBy
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     return {
         verified: true,
@@ -1481,7 +1481,7 @@ const requestManagementClosureOTP = async (schemeId, performedBy, tenantId = nul
             details: { approverUserId: approver.id, maskedPhone },
             performedById: performedBy
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     return result;
 };
@@ -1509,7 +1509,7 @@ const verifyManagementClosureOTP = async (schemeId, otp, performedBy = null, ten
                 await otpService.verifyOTP(phone, String(otp).trim(), true);
                 isValid = true;
                 break;
-            } catch (e2) {}
+            } catch (e2) { }
         }
     }
 
@@ -1529,7 +1529,7 @@ const verifyManagementClosureOTP = async (schemeId, otp, performedBy = null, ten
             details: { approverUserId: approver.id, maskedPhone },
             performedById: performedBy
         }
-    }).catch(() => {});
+    }).catch(() => { });
 
     return {
         verified: true,
@@ -1560,7 +1560,7 @@ const processExpiredSchemes = async (shopId, tenantId = null) => {
             if (scheme.notes && scheme.notes.trim().startsWith('{')) {
                 metadata = JSON.parse(scheme.notes);
             }
-        } catch (e) {}
+        } catch (e) { }
 
         const updated = await prisma.scheme.update({
             where: { id: scheme.id },

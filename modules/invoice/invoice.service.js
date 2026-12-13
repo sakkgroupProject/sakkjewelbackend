@@ -66,11 +66,11 @@ const generateInvoice = async (orderId, adminId, tenantId, fallbackBranchId = nu
     ? order.orderNumber
     : resolvedStoreId
       ? await nextBranchDocumentNumber({
-          tenantId: resolvedTenantId,
-          storeId: resolvedStoreId,
-          docType: 'INVOICE',
-          prefix: businessSnapshot?.invoicePrefix || 'INV'
-        })
+        tenantId: resolvedTenantId,
+        storeId: resolvedStoreId,
+        docType: 'INVOICE',
+        prefix: businessSnapshot?.invoicePrefix || 'INV'
+      })
       : `INV-${Date.now()}`;
 
   const dueDate = new Date();
@@ -233,7 +233,7 @@ const generateEInvoicePayload = async (invoiceId, tenantId) => {
     const sgst = cgst;
     return {
       SlNo: String(idx + 1),
-      PrdDesc: it.product?.name || 'Gold Jewellery',
+      PrdDesc: it.product?.name || 'Gold jewellery',
       IsServc: 'N',
       HsnCd: it.product?.hsnCode || '7113',
       Qty: qty,

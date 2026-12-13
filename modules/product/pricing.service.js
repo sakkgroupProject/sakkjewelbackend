@@ -27,14 +27,14 @@ const calculateProductPrice = async (productData, metalDetails, stoneDetails, te
                 stone.netWeight = roundTo3(caratVal * 0.200);
             }
 
-            const stoneWeightGrams = (stone.netWeight !== undefined && stone.netWeight !== null && String(stone.netWeight).trim() !== '') 
-                ? Number(stone.netWeight) 
+            const stoneWeightGrams = (stone.netWeight !== undefined && stone.netWeight !== null && String(stone.netWeight).trim() !== '')
+                ? Number(stone.netWeight)
                 : 0;
             stone.netWeight = stoneWeightGrams;
             totalStoneWeight += stoneWeightGrams;
 
-            let rate = (stone.rate !== undefined && stone.rate !== null && String(stone.rate).trim() !== '') 
-                ? Number(stone.rate) 
+            let rate = (stone.rate !== undefined && stone.rate !== null && String(stone.rate).trim() !== '')
+                ? Number(stone.rate)
                 : 0;
             stone.rate = rate;
 
@@ -170,8 +170,8 @@ const calculateProductPrice = async (productData, metalDetails, stoneDetails, te
     const totalCalculatedPrice = roundTo2(subtotal + gst);
 
     const isManual = Boolean(
-        productData.isManualPrice || 
-        productData.isPriceManual || 
+        productData.isManualPrice ||
+        productData.isPriceManual ||
         productData.basicDetails?.isManualPrice
     );
 
@@ -258,7 +258,7 @@ const recalculatePricesForMetal = async (metal, purity, tenantId = null) => {
     );
 
     if (cacheHelper && CACHE_KEYS && CACHE_KEYS.PRODUCT_DETAIL) {
-        await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}*`).catch(() => {});
+        await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}*`).catch(() => { });
     }
 
     console.log(`Recalculated prices and making charges for ${totalCount} products with ${metal} ${purity}`);
@@ -332,7 +332,7 @@ const recalculatePricesForDiamond = async (diamondRate, tenantId = null) => {
     );
 
     if (cacheHelper && CACHE_KEYS && CACHE_KEYS.PRODUCT_DETAIL) {
-        await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}*`).catch(() => {});
+        await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}*`).catch(() => { });
     }
 
     console.log(`Recalculated prices and making charges for ${totalCount} diamond products`);

@@ -6,7 +6,7 @@ const createProduct = {
         name: Joi.string().required().trim().min(3).max(100),
         description: Joi.string().required().min(10).max(2000),
         category: Joi.string().required(),
-        
+
         // NEW STRUCTURED FIELDS
         metalDetails: Joi.object({
             metalType: Joi.string().valid(...Object.values(METAL_TYPES)).required(),
@@ -54,7 +54,7 @@ const createProduct = {
         sku: Joi.string().allow('', null),
         specifications: Joi.object().pattern(Joi.string(), Joi.any()).optional().allow(null),
 
-        // POS/Jewellery Specific (Maintained for legacy/internal logic if needed, but made optional)
+        // POS/jewelry Specific (Maintained for legacy/internal logic if needed, but made optional)
         makingCharges: Joi.number().min(0).default(0),
         makingPercentage: Joi.number().min(0).max(100).allow(null, '').optional().default(0),
         makingChargeType: Joi.string().valid('fixed', 'per_gram').default('per_gram'),
@@ -81,7 +81,7 @@ const updateProduct = {
         name: Joi.string().trim().min(3).max(100),
         description: Joi.string().min(10).max(2000),
         category: Joi.string(),
-        
+
         metalDetails: Joi.object({
             metalType: Joi.string().valid(...Object.values(METAL_TYPES)),
             metalColor: Joi.string().allow('', null),

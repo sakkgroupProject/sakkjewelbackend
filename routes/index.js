@@ -71,7 +71,7 @@ router.use('/manufacturing', manufacturingRoutes);
 router.get('/', (req, res) => {
   res.json({
     success: true,
-    message: 'Jewelry E-Commerce API',
+    message: 'jewellery E-Commerce API',
     version: process.env.API_VERSION || 'v1',
     endpoints: {
       auth: '/auth',

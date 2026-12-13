@@ -141,7 +141,7 @@ const generateSchemeEnrollmentEmail = (scheme, customer = {}, firstInstallment =
                     <ul style="margin: 0; padding-left: 20px;">
                         <li>Monthly installments are scheduled between the <strong>1st and 10th</strong> of every month.</li>
                         <li>Each installment locks today's live rate and credits physical gold weight with 4-decimal accuracy.</li>
-                        <li>Redeemable against Hallmark Gold & Diamond Jewellery upon 330-day maturity with exclusive discount benefits.</li>
+                        <li>Redeemable against Hallmark Gold & Diamond jewellery upon 330-day maturity with exclusive discount benefits.</li>
                     </ul>
                 </div>
             </div>
@@ -191,10 +191,10 @@ const generateSchemeInstallmentEmail = (scheme, installment, customer = {}, snap
 
     const subject = `Installment Deposit Receipt & Passbook - #${schemeCode}`;
 
-    const staffCollector = installment.collectedByName 
-        || installment.staffName 
-        || installment.collectedBy?.name 
-        || (installment.notes && installment.notes.match(/Collected by ([^)]+)/)?.[1]) 
+    const staffCollector = installment.collectedByName
+        || installment.staffName
+        || installment.collectedBy?.name
+        || (installment.notes && installment.notes.match(/Collected by ([^)]+)/)?.[1])
         || null;
 
     // Generate table rows for immutable history
@@ -209,7 +209,8 @@ const generateSchemeInstallmentEmail = (scheme, installment, customer = {}, snap
             <td style="padding: 8px 6px; text-align: right; font-weight: bold; color: #b45309; font-family: monospace;">+${Number(inst.gramsCredited || 0).toFixed(4)}g</td>
             <td style="padding: 8px 6px; text-transform: uppercase; font-size: 11px;">${(inst.method || inst.paymentMode || inst.paymentMethod || '—').toUpperCase()}${staff ? `<br/><span style="color:#64748b; font-size:10px;">By: ${staff}</span>` : ''}</td>
         </tr>
-    `;}).join('');
+    `;
+    }).join('');
 
     const html = `
     <!DOCTYPE html>

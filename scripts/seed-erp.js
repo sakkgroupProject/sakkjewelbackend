@@ -104,118 +104,227 @@ async function seedTenantDemo(planId, tenantInput) {
     }
   });
 
-  await prisma.tenantSetting.create({
-    data: { tenantId: tenant.id }
-  });
-
-  const periodEnd = new Date();
-  periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-  await prisma.subscription.create({
-    data: {
-      tenantId: tenant.id,
-      planId,
-      billingCycle: 'annual',
-      status: 'active',
-      currentPeriodEnd: periodEnd
-    }
-  });
-
   const hashedOwnerPassword = await hashPassword('Owner@1234');
-  const ownerUser = await prisma.user.create({
-    data: {
-      tenantId: tenant.id,
-      name: tenantInput.ownerName,
-      phone: tenantInput.ownerPhone,
-      email: tenantInput.ownerEmail,
-      password: hashedOwnerPassword,
-      role: USER_ROLES.BUSINESS_OWNER || 'business_owner',
-      isActive: true,
-      isPhoneVerified: true,
-      isEmailVerified: true
-    }
-  });
-
   const branchIds = [];
-  for (let i = 0; i < tenantInput.branches.length; i++) {
-    const b = tenantInput.branches[i];
-    const store = await prisma.store.create({
+
+  await prisma.withTenantContext(tenant.id, async (tx) => {
+    await tx.tenantSetting.create({
+      data: { tenantId: tenant.id }
+    });
+
+    const periodEnd = new Date();
+    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+    await tx.subscription.create({
       data: {
         tenantId: tenant.id,
-        name: b.name,
-        shop_id: b.shop_id,
-        isPrimary: i === 0,
-        address: b.address,
-        city: b.city,
-        state: b.state,
-        stateCode: b.stateCode,
-        placeOfSupply: `${b.city}, ${b.state}`,
-        pincode: b.pincode,
-        phone: b.phone,
-        email: b.email,
-        gstin: b.gstin || tenantInput.gstin,
-        pan: tenantInput.pan,
-        cin: tenantInput.cin,
-        managerId: ownerUser.id
+        planId,
+        billingCycle: 'annual',
+        status: 'active',
+        currentPeriodEnd: periodEnd
       }
     });
-    branchIds.push(store.id);
 
-    await prisma.branchInvoiceSettings.create({
+    const ownerUser = await tx.user.create({
       data: {
         tenantId: tenant.id,
-        storeId: store.id,
-        businessName: tenantInput.legalName || tenantInput.businessName,
-        displayName: `${tenantInput.businessName} — ${b.name}`,
-        address: b.address,
-        city: b.city,
-        state: b.state,
-        pincode: b.pincode,
-        phone: b.phone,
-        email: b.email || tenantInput.ownerEmail,
-        gstin: b.gstin || tenantInput.gstin,
-        pan: tenantInput.pan,
-        cin: tenantInput.cin,
-        stateCode: b.stateCode,
-        placeOfSupply: `${b.city}, ${b.state}`,
-        invoicePrefix: b.invoicePrefix,
-        invoiceFooter: `Thank you for shopping with ${tenantInput.businessName}. Powered by SAKK JEWEL ERP.`,
-        termsConditions: '1. Goods once sold cannot be returned without original invoice.\n2. Subject to local jurisdiction.',
-        invoiceTemplateId: 'a4'
+        name: tenantInput.ownerName,
+        phone: tenantInput.ownerPhone,
+        email: tenantInput.ownerEmail,
+        password: hashedOwnerPassword,
+        role: USER_ROLES.BUSINESS_OWNER || 'business_owner',
+        isActive: true,
+        isPhoneVerified: true,
+        isEmailVerified: true
       }
     });
-  }
 
-  await prisma.tenantMembership.create({
-    data: {
-      tenantId: tenant.id,
-      userId: ownerUser.id,
-      roleCode: 'business_owner',
-      primaryBranchId: branchIds[0],
-      authorizedBranchIds: branchIds,
-      canAccessAllBranches: true,
-      canApproveManagementOtp: true,
-      isActive: true
+    for (let i = 0; i < tenantInput.branches.length; i++) {
+      const b = tenantInput.branches[i];
+      const store = await tx.store.create({
+        data: {
+          tenantId: tenant.id,
+          name: b.name,
+          shop_id: b.shop_id,
+          isPrimary: i === 0,
+          address: b.address,
+          city: b.city,
+          state: b.state,
+          stateCode: b.stateCode,
+          placeOfSupply: `${b.city}, ${b.state}`,
+          pincode: b.pincode,
+          phone: b.phone,
+          email: b.email,
+          gstin: b.gstin || tenantInput.gstin,
+          pan: tenantInput.pan,
+          cin: tenantInput.cin,
+          managerId: ownerUser.id
+        }
+      });
+      branchIds.push(store.id);
+
+      await tx.branchInvoiceSettings.create({
+        data: {
+          tenantId: tenant.id,
+          storeId: store.id,
+          businessName: tenantInput.legalName || tenantInput.businessName,
+          displayName: `${tenantInput.businessName} — ${b.name}`,
+          address: b.address,
+          city: b.city,
+          state: b.state,
+          pincode: b.pincode,
+          phone: b.phone,
+          email: b.email || tenantInput.ownerEmail,
+          gstin: b.gstin || tenantInput.gstin,
+          pan: tenantInput.pan,
+          cin: tenantInput.cin,
+          stateCode: b.stateCode,
+          placeOfSupply: `${b.city}, ${b.state}`,
+          invoicePrefix: b.invoicePrefix,
+          invoiceFooter: `Thank you for shopping with ${tenantInput.businessName}. Powered by SAKK JEWEL ERP.`,
+          termsConditions: '1. Goods once sold cannot be returned without original invoice.\n2. Subject to local jurisdiction.',
+          invoiceTemplateId: 'a4'
+        }
+      });
     }
-  });
 
-  // Seed default 22K/24K/18K/14K gold rates for tenant
-  const base22k = 7200;
-  const derivedRates = [
-    { purity: '22K', ratePerGram: base22k },
-    { purity: '24K', ratePerGram: Math.round((base22k * 24) / 22) },
-    { purity: '18K', ratePerGram: Math.round((base22k * 18) / 22) },
-    { purity: '14K', ratePerGram: Math.round((base22k * 14) / 22) },
-    { purity: '99.9', ratePerGram: Math.round(((base22k * 24) / 22) * 0.999) },
-    { purity: '99.5', ratePerGram: Math.round(((base22k * 24) / 22) * 0.995) }
-  ];
-  for (const r of derivedRates) {
-    await prisma.goldRate.create({
-      data: { tenantId: tenant.id, metal: 'gold', purity: r.purity, ratePerGram: r.ratePerGram }
+    await tx.tenantMembership.create({
+      data: {
+        tenantId: tenant.id,
+        userId: ownerUser.id,
+        roleCode: 'business_owner',
+        primaryBranchId: branchIds[0],
+        authorizedBranchIds: branchIds,
+        canAccessAllBranches: true,
+        canApproveManagementOtp: true,
+        isActive: true
+      }
     });
-    await prisma.schemeGoldRate.create({
-      data: { tenantId: tenant.id, metal: 'gold', purity: r.purity, ratePerGram: r.ratePerGram }
-    });
-  }
+
+    // Seed default 22K/24K/18K/14K gold rates for tenant
+    const base22k = 7200;
+    const derivedRates = [
+      { purity: '22K', ratePerGram: base22k },
+      { purity: '24K', ratePerGram: Math.round((base22k * 24) / 22) },
+      { purity: '18K', ratePerGram: Math.round((base22k * 18) / 22) },
+      { purity: '14K', ratePerGram: Math.round((base22k * 14) / 22) },
+      { purity: '99.9', ratePerGram: Math.round(((base22k * 24) / 22) * 0.999) },
+      { purity: '99.5', ratePerGram: Math.round(((base22k * 24) / 22) * 0.995) }
+    ];
+    for (const r of derivedRates) {
+      await tx.goldRate.create({
+        data: { tenantId: tenant.id, metal: 'gold', purity: r.purity, ratePerGram: r.ratePerGram }
+      });
+      await tx.schemeGoldRate.create({
+        data: { tenantId: tenant.id, metal: 'gold', purity: r.purity, ratePerGram: r.ratePerGram }
+      });
+    }
+
+    // Seed all operational staff roles + sample master data when requested
+    if (tenantInput.seedAllRoles) {
+      const staffPassword = await hashPassword('TestRole@1234');
+      const roleDefs = [
+        { role: 'tenant_admin', name: 'Tenant Admin', phone: '9800000101', email: 'tenantadmin@abcjewellers.example.com', allBranches: true },
+        { role: 'admin', name: 'Showroom Admin', phone: '9800000102', email: 'admin@abcjewellers.example.com', allBranches: true },
+        { role: 'branch_manager', name: 'Mumbai Branch Manager', phone: '9800000103', email: 'branchmgr@abcjewellers.example.com', allBranches: false },
+        { role: 'store_manager', name: 'Store Manager', phone: '9800000104', email: 'storemgr@abcjewellers.example.com', allBranches: false },
+        { role: 'cashier', name: 'POS Cashier', phone: '9800000105', email: 'cashier@abcjewellers.example.com', allBranches: false },
+        { role: 'sales_executive', name: 'Sales Executive', phone: '9800000106', email: 'salesexec@abcjewellers.example.com', allBranches: false },
+        { role: 'inventory_manager', name: 'Inventory Manager', phone: '9800000107', email: 'inventory@abcjewellers.example.com', allBranches: true },
+        { role: 'purchase_manager', name: 'Purchase Manager', phone: '9800000108', email: 'purchase@abcjewellers.example.com', allBranches: true },
+        { role: 'accountant', name: 'Chartered Accountant', phone: '9800000109', email: 'accountant@abcjewellers.example.com', allBranches: true },
+        { role: 'customer_support', name: 'Customer Support', phone: '9800000110', email: 'support@abcjewellers.example.com', allBranches: true },
+        { role: 'marketing_executive', name: 'Marketing Executive', phone: '9800000111', email: 'marketing@abcjewellers.example.com', allBranches: true }
+      ];
+
+      for (const rd of roleDefs) {
+        const u = await tx.user.create({
+          data: {
+            tenantId: tenant.id,
+            name: rd.name,
+            phone: rd.phone,
+            email: rd.email,
+            password: staffPassword,
+            role: rd.role,
+            isActive: true,
+            isPhoneVerified: true,
+            isEmailVerified: true
+          }
+        });
+        await tx.tenantMembership.create({
+          data: {
+            tenantId: tenant.id,
+            userId: u.id,
+            roleCode: rd.role,
+            primaryBranchId: branchIds[0],
+            authorizedBranchIds: rd.allBranches ? branchIds : [branchIds[0]],
+            canAccessAllBranches: rd.allBranches,
+            canApproveManagementOtp: ['tenant_admin', 'admin', 'branch_manager', 'store_manager'].includes(rd.role),
+            isActive: true
+          }
+        });
+      }
+
+      // Sample Customer
+      await tx.user.create({
+        data: {
+          tenantId: tenant.id,
+          name: 'Priya Sharma (Test Customer)',
+          phone: '9800000999',
+          email: 'priya.customer@example.com',
+          password: staffPassword,
+          role: 'user',
+          isActive: true,
+          isPhoneVerified: true
+        }
+      });
+
+      // Sample Categories & Products
+      const cat = await tx.category.create({
+        data: { tenantId: tenant.id, name: '22K Gold Jewellery', slug: '22k-gold-jewellery', isActive: true }
+      });
+      const sampleProducts = [
+        { name: '22K Bridal Necklace', sku: 'ABC-NCK-001', barcode: '890100100001', huid: 'AB12CD', purity: '22K', grossWeight: 32.5, netWeight: 31.2, stoneWeight: 1.3, price: 245000 },
+        { name: '22K Gold Bangle Pair', sku: 'ABC-BNG-002', barcode: '890100100002', huid: 'EF34GH', purity: '22K', grossWeight: 24.0, netWeight: 24.0, stoneWeight: 0, price: 185000 },
+        { name: '18K Diamond Ring', sku: 'ABC-RNG-003', barcode: '890100100003', huid: 'IJ56KL', purity: '18K', grossWeight: 4.8, netWeight: 4.2, stoneWeight: 0.6, price: 68000 }
+      ];
+      for (const sp of sampleProducts) {
+        const prod = await tx.product.create({
+          data: {
+            tenantId: tenant.id,
+            categoryId: cat.id,
+            name: sp.name,
+            description: `${sp.name} (${sp.purity} Gold, HUID: ${sp.huid})`,
+            sku: sp.sku,
+            tagId: sp.sku,
+            huid: sp.huid,
+            price: sp.price,
+            finalPrice: sp.price,
+            stock: 5,
+            status: 'active',
+            basicDetails: {
+              metal: 'gold',
+              purity: sp.purity,
+              grossWeight: sp.grossWeight,
+              netWeight: sp.netWeight,
+              stoneWeight: sp.stoneWeight,
+              barcode: sp.barcode
+            }
+          }
+        });
+        await tx.inventoryBalance.create({
+          data: { tenantId: tenant.id, storeId: branchIds[0], productId: prod.id, quantity: 5 }
+        });
+      }
+
+      // Sample Vendor & Karigar
+      await tx.vendor.create({
+        data: { tenantId: tenant.id, name: 'Zaveri Bullion & Jewels', phone: '9800000888', gstNumber: '27AAACZ1234F1Z2', address: { city: 'Mumbai', state: 'Maharashtra' } }
+      });
+      await tx.karigar.create({
+        data: { tenantId: tenant.id, name: 'Ramesh Karigar', phone: '9800000777', specialization: 'Bridal Gold Sets', defaultWastagePct: 2.5 }
+      });
+    }
+  }, { maxWait: 15000, timeout: 60000 });
 
   return tenant;
 }
@@ -256,8 +365,9 @@ async function main() {
     });
   }
 
-  await seedTenantDemo(planMap.growth.id, {
+  await seedTenantDemo(planMap.enterprise.id, {
     code: 'TEN-001',
+    seedAllRoles: true,
     businessName: 'ABC Jewellers',
     legalName: 'ABC Jewellers Pvt. Ltd.',
     slug: 'abc-jewellers',

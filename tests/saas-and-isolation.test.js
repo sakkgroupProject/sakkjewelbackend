@@ -187,7 +187,7 @@ test('SaaS Workflow 2: Multi-shop 409 login disambiguation, 5-attempt lockout, a
         return this;
       }
     },
-    () => {}
+    () => { }
   );
   assert.equal(sentStatus, 409);
   assert.equal(Array.isArray(sentBody.data), true);
@@ -311,7 +311,7 @@ test('SaaS Workflow 3: Branch quotas (Starter vs extraBranches vs Growth), prima
   // Update invoice settings independently per branch
   const updatedInv = await branchService.updateBranchInvoiceSettings(reg.tenant.id, reg.primaryBranch.id, {
     invoiceTemplateId: '80mm',
-    invoiceFooter: 'Bis Hallmarked Jewellery — No Cash Refund'
+    invoiceFooter: 'Bis Hallmarked jewelry — No Cash Refund'
   });
   assert.equal(updatedInv.invoiceTemplateId, '80mm');
 });

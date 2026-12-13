@@ -1,10 +1,10 @@
 /**
- * SAKK JEWEL ERP — Complete Jewelry ERP Business Logic & Financial Edge-Case Test Suite
+ * SAKK JEWEL ERP — Complete jewelry ERP Business Logic & Financial Edge-Case Test Suite
  *
  * Tests every critical domain rule & calculation:
  *   1. OTP Security (`otpService`): 6-digit generation, single-use consumption, 5-attempt lockout
  *   2. UTR Deduplication (`utrValidator`): alphanumeric rules, intra-tenant duplicate rejection, cross-tenant isolation
- *   3. Jewelry Pricing (`pricing.service`): carat->g (0.200g/ct), net weight, DiamondRate exact + 'All' fallback,
+ *   3. jewelry Pricing (`pricing.service`): carat->g (0.200g/ct), net weight, DiamondRate exact + 'All' fallback,
  *      wastage %, per_gram/fixed/% making charges, discount on making only, 3% GST, manual override, tenant recalculation
  *   4. Inventory Ledger (`inventory.service`): weighted-average purchase cost, negative stock rejection, StockMovement ledger
  *   5. POS Billing & Accounting (`pos-order.service`): per-branch FY sequence, immutable businessSnapshot preserved after
@@ -207,7 +207,7 @@ test('Domain 2: UTR validation enforces alphanumeric format and tenant-scoped du
   assert.equal(availB.isAvailable, false);
 });
 
-test('Domain 3: Jewelry pricing math (carat->g, DiamondRate fallback, wastage, % making, making-only discount, 3% GST, tenant recalc)', async () => {
+test('Domain 3: jewelry pricing math (carat->g, DiamondRate fallback, wastage, % making, making-only discount, 3% GST, tenant recalc)', async () => {
   harness.resetAll();
   const { shopA, shopB } = await setupTwoTenants();
 

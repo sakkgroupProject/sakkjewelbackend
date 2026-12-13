@@ -46,12 +46,12 @@ const createPurchaseOrder = async (poData, userId) => {
     poData.poNumber ||
     (storeId
       ? await nextBranchDocumentNumber({
-          tenantId,
-          storeId,
-          docType: 'PURCHASE_ORDER',
-          prefix: `${businessSnapshot?.invoicePrefix || poData.shopCode || 'PO'}-PO`,
-          padLength: 4
-        })
+        tenantId,
+        storeId,
+        docType: 'PURCHASE_ORDER',
+        prefix: `${businessSnapshot?.invoicePrefix || poData.shopCode || 'PO'}-PO`,
+        padLength: 4
+      })
       : `PO-${Date.now()}-${crypto.randomInt(100, 1000)}`);
 
   return await prisma.purchaseOrder.create({
@@ -418,7 +418,7 @@ const receivePurchaseOrder = async (id, itemDetails = {}, userId, tenantId = nul
         voucherType: 'PURCHASE',
         voucherNumber: po.poNumber,
         accountCode: '1300_INVENTORY',
-        accountName: 'Jewellery Stock Inventory',
+        accountName: 'jewellery Stock Inventory',
         debit: Number(batchSubTotal.toFixed(2)),
         credit: 0,
         referenceType: 'PurchaseOrder',
@@ -564,24 +564,24 @@ const createPurchaseReturn = async (poId, returnData, userId, tenantId = null) =
 
     const returnNumber = storeId
       ? await nextBranchDocumentNumber({
-          tx,
-          tenantId: resolvedTenantId,
-          storeId,
-          docType: 'PURCHASE_RETURN',
-          prefix: `${businessSnapshot?.invoicePrefix || 'PR'}-PR`,
-          padLength: 4
-        })
+        tx,
+        tenantId: resolvedTenantId,
+        storeId,
+        docType: 'PURCHASE_RETURN',
+        prefix: `${businessSnapshot?.invoicePrefix || 'PR'}-PR`,
+        padLength: 4
+      })
       : `PR-${Date.now()}`;
 
     const debitNoteNumber = storeId
       ? await nextBranchDocumentNumber({
-          tx,
-          tenantId: resolvedTenantId,
-          storeId,
-          docType: 'DEBIT_NOTE',
-          prefix: `${businessSnapshot?.invoicePrefix || 'DN'}-DN`,
-          padLength: 4
-        })
+        tx,
+        tenantId: resolvedTenantId,
+        storeId,
+        docType: 'DEBIT_NOTE',
+        prefix: `${businessSnapshot?.invoicePrefix || 'DN'}-DN`,
+        padLength: 4
+      })
       : `DN-${Date.now()}`;
 
     let subTotal = 0;
@@ -692,7 +692,7 @@ const createPurchaseReturn = async (poId, returnData, userId, tenantId = null) =
         voucherType: 'DEBIT_NOTE',
         voucherNumber: debitNoteNumber,
         accountCode: '1300_INVENTORY',
-        accountName: 'Jewellery Stock Inventory',
+        accountName: 'jewellery Stock Inventory',
         debit: 0,
         credit: Number(subTotal.toFixed(2)),
         referenceType: 'PurchaseReturn',
@@ -754,7 +754,7 @@ const generatePOPDF = async (po) => {
   const store =
     po.businessSnapshot ||
     (await buildBusinessSnapshot({ tenantId: po.tenantId, storeId: po.storeId })) || {
-      businessName: 'Jewellery Store',
+      businessName: 'jewellery Store',
       address: '',
       city: '',
       state: '',

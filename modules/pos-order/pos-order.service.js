@@ -190,7 +190,7 @@ const calculateCartPrice = async (items, storeId, lockedGoldRate = null, creditM
                 if (s.notes && s.notes.trim().startsWith('{')) {
                     metadata = JSON.parse(s.notes);
                 }
-            } catch (e) {}
+            } catch (e) { }
 
             let makingDiscountPercent = 0;
             let diamondDiscountPercent = 0;
@@ -482,8 +482,8 @@ const calculateCartPrice = async (items, storeId, lockedGoldRate = null, creditM
             totalCustomerSavings = totalCustomerSavings.plus(itemSavings);
             totalLockedGoldValue = totalLockedGoldValue.plus(lockedPortionValue);
 
-            rateUsed = totalItemGoldWeight.gt(0) 
-                ? Number(metalValue.dividedBy(totalItemGoldWeight).toFixed(2)) 
+            rateUsed = totalItemGoldWeight.gt(0)
+                ? Number(metalValue.dividedBy(totalItemGoldWeight).toFixed(2))
                 : currentPurityRate.toNumber();
         } else if (isGoldMetal && totalItemGoldWeight.gt(0)) {
             metalValue = totalItemGoldWeight.times(currentPurityRate);
@@ -1056,7 +1056,7 @@ const createOrder = async (orderData) => {
                                 await otpService.verifyOTP(phone, String(managementOtp).trim(), true);
                                 isMgmtValid = true;
                                 break;
-                            } catch (e2) {}
+                            } catch (e2) { }
                         }
                     }
                     if (!isMgmtValid && !mgmtPreVerified) {
@@ -1066,8 +1066,8 @@ const createOrder = async (orderData) => {
 
                 // Clear scheme verification flags after successful billing usage
                 if (cacheHelper) {
-                    await cacheHelper.del(`scheme_customer_verified_${scheme.id}`).catch(() => {});
-                    await cacheHelper.del(`scheme_mgmt_verified_${scheme.id}`).catch(() => {});
+                    await cacheHelper.del(`scheme_customer_verified_${scheme.id}`).catch(() => { });
+                    await cacheHelper.del(`scheme_mgmt_verified_${scheme.id}`).catch(() => { });
                 }
 
                 let metaDiscounts = {};
@@ -1105,9 +1105,9 @@ const createOrder = async (orderData) => {
                     let schemeGoldRateUsed = null;
                     const p = String(scheme.purity || '22K').trim().toUpperCase();
                     const aliases = (p === '22K' || p === '916' || p === '22KT') ? ['22K', '916', '22KT'] :
-                                    (p === '18K' || p === '750' || p === '18KT') ? ['18K', '750', '18KT'] :
-                                    (p === '14K' || p === '585' || p === '14KT') ? ['14K', '585', '14KT'] :
-                                    (p === '24K' || p === '999' || p === '24KT') ? ['24K', '999', '24KT'] : [p];
+                        (p === '18K' || p === '750' || p === '18KT') ? ['18K', '750', '18KT'] :
+                            (p === '14K' || p === '585' || p === '14KT') ? ['14K', '585', '14KT'] :
+                                (p === '24K' || p === '999' || p === '24KT') ? ['24K', '999', '24KT'] : [p];
 
                     const schemeRateRecord = await tx.schemeGoldRate.findFirst({
                         where: {
@@ -1167,8 +1167,8 @@ const createOrder = async (orderData) => {
                 }
 
                 // Update scheme status and grams balance
-                const recordedRedemptionAmount = thisSchemeAppliedAmount > 0 
-                    ? thisSchemeAppliedAmount 
+                const recordedRedemptionAmount = thisSchemeAppliedAmount > 0
+                    ? thisSchemeAppliedAmount
                     : (scheme.schemeType === 'GOLD' ? roundTo2(gramsDebited * (schemeGoldRateUsed || 0)) : Number(scheme.totalPaid || 0));
 
                 await tx.scheme.update({
@@ -1324,7 +1324,7 @@ const createOrder = async (orderData) => {
                     const memoTag = (rate.gt(0))
                         ? `PAYMENT_REF:credit_memo:${memo.memoId}:${parsedAmount}:GRAMS:${Number(gramsConsumed.toFixed(3))}:PURITY:${refPurity}:RATE:${rate.toNumber()}`
                         : `PAYMENT_REF:credit_memo:${memo.memoId}:${parsedAmount}`;
-                    
+
                     if (orderData.notes && typeof orderData.notes === 'string') {
                         const existingParts = orderData.notes.split('||').filter(p => !p.startsWith(`PAYMENT_REF:credit_memo:${memo.memoId}:`) && p !== `PAYMENT_REF:credit_memo:${memo.memoId}`);
                         orderData.notes = existingParts.length > 0 ? existingParts.join('||') + '||' + memoTag : memoTag;
@@ -1480,7 +1480,7 @@ const createOrder = async (orderData) => {
             acctEntries.push({ accountCode: '5010_LOYALTY_DISCOUNT', accountName: 'Customer Loyalty Redemption', debit: roundTo2(totalLoyaltyDiscount), credit: 0 });
         }
         const netSaleRevenue = Math.max(0, Number(order.grandTotal) - Number(order.taxTotal));
-        if (netSaleRevenue > 0) acctEntries.push({ accountCode: '4001_SALES', accountName: 'Jewellery Sales Revenue', debit: 0, credit: netSaleRevenue });
+        if (netSaleRevenue > 0) acctEntries.push({ accountCode: '4001_SALES', accountName: 'jewellery Sales Revenue', debit: 0, credit: netSaleRevenue });
         if (Number(order.taxTotal) > 0) acctEntries.push({ accountCode: '2200_GST_OUTPUT', accountName: 'GST Output Payable', debit: 0, credit: Number(order.taxTotal) });
 
         // Ensure tender total reconciles with invoice grandTotal (allowing round-off <= Rs 10 via 5030_ROUNDOFF)
@@ -1504,8 +1504,8 @@ const createOrder = async (orderData) => {
             }, 0)
         );
         if (totalCostBasis > 0) {
-            acctEntries.push({ accountCode: '5200_COGS', accountName: 'Cost of Jewellery Sold', debit: totalCostBasis, credit: 0 });
-            acctEntries.push({ accountCode: '1300_INVENTORY', accountName: 'Jewellery Inventory', debit: 0, credit: totalCostBasis });
+            acctEntries.push({ accountCode: '5200_COGS', accountName: 'Cost of jewellery Sold', debit: totalCostBasis, credit: 0 });
+            acctEntries.push({ accountCode: '1300_INVENTORY', accountName: 'jewellery Inventory', debit: 0, credit: totalCostBasis });
         }
 
         for (const entry of acctEntries) {
@@ -2336,7 +2336,7 @@ const processReturn = async (orderId, returnData, performedBy, tenantId = null) 
         // Balanced Double-Entry Accounting Reversal (Sales + Tax Debits vs Refund Tender Credit)
         const revAcct = [];
         if (subTotalRefund > 0) {
-            revAcct.push({ accountCode: '4001_SALES', accountName: 'Jewellery Sales Returns', debit: roundTo2(subTotalRefund), credit: 0 });
+            revAcct.push({ accountCode: '4001_SALES', accountName: 'jewellery Sales Returns', debit: roundTo2(subTotalRefund), credit: 0 });
         }
         if (taxRefundTotal > 0) {
             revAcct.push({ accountCode: '2200_GST_OUTPUT', accountName: 'GST Output Reversal (CN)', debit: roundTo2(taxRefundTotal), credit: 0 });
@@ -2345,18 +2345,18 @@ const processReturn = async (orderId, returnData, performedBy, tenantId = null) 
             refundMethod === 'cash'
                 ? '1001_CASH'
                 : ['card', 'upi', 'bank', 'neft', 'rtgs'].includes(refundMethod)
-                  ? '1002_BANK'
-                  : refundMethod === 'credit_memo'
-                    ? '2100_CUSTOMER_ADVANCE'
-                    : '1200_AR';
+                    ? '1002_BANK'
+                    : refundMethod === 'credit_memo'
+                        ? '2100_CUSTOMER_ADVANCE'
+                        : '1200_AR';
         const refundCreditName =
             refundCreditCode === '1001_CASH'
                 ? 'Branch Cash Refund'
                 : refundCreditCode === '1002_BANK'
-                  ? 'Branch Bank Refund'
-                  : refundCreditCode === '2100_CUSTOMER_ADVANCE'
-                    ? 'Customer Store Credit Note'
-                    : 'Accounts Receivable Adjustment';
+                    ? 'Branch Bank Refund'
+                    : refundCreditCode === '2100_CUSTOMER_ADVANCE'
+                        ? 'Customer Store Credit Note'
+                        : 'Accounts Receivable Adjustment';
 
         if (totalRefund > 0) {
             revAcct.push({ accountCode: refundCreditCode, accountName: refundCreditName, debit: 0, credit: totalRefund });
@@ -2375,8 +2375,8 @@ const processReturn = async (orderId, returnData, performedBy, tenantId = null) 
             }
         }
         if (returnedCostBasis > 0) {
-            revAcct.push({ accountCode: '1300_INVENTORY', accountName: 'Jewellery Inventory (Sales Return)', debit: returnedCostBasis, credit: 0 });
-            revAcct.push({ accountCode: '5200_COGS', accountName: 'Cost of Jewellery Sold Reversal', debit: 0, credit: returnedCostBasis });
+            revAcct.push({ accountCode: '1300_INVENTORY', accountName: 'jewellery Inventory (Sales Return)', debit: returnedCostBasis, credit: 0 });
+            revAcct.push({ accountCode: '5200_COGS', accountName: 'Cost of jewellery Sold Reversal', debit: 0, credit: returnedCostBasis });
         }
         for (const entry of revAcct) {
             await tx.accountingEntry.create({
@@ -2475,7 +2475,7 @@ const releaseReturnQC = async (returnId, { itemOutcomes = [], outcome = 'restock
                     storeId: ret.storeId,
                     notes: `QC marked ${targetOutcome}: ${qcNotes}`,
                     tx
-                }).catch(() => {});
+                }).catch(() => { });
 
                 const costBasis = roundTo2(Number(prod?.purchasePrice || 0) * Number(item.quantity || 1));
                 if (targetOutcome === 'melted' && prod?.metalDetails && tx.rawMetalStock) {
@@ -2527,7 +2527,7 @@ const releaseReturnQC = async (returnId, { itemOutcomes = [], outcome = 'restock
                                 voucherType: 'JOURNAL',
                                 voucherNumber: `QC-${ret.returnNumber}`,
                                 accountCode: '1300_INVENTORY',
-                                accountName: 'Jewellery Inventory Removed on QC',
+                                accountName: 'jewellery Inventory Removed on QC',
                                 debit: 0,
                                 credit: costBasis,
                                 referenceType: 'POSOrderReturn',
@@ -2605,7 +2605,7 @@ const cancelPosOrder = async (orderId, reason = 'Cancelled by manager', performe
             await tx.user.update({
                 where: { id: order.customerId },
                 data: { loyaltyPoints: { increment: Number(order.loyaltyPointsRedeemed) } }
-            }).catch(() => {});
+            }).catch(() => { });
         }
 
         // Reverse original accounting entries

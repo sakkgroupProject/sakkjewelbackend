@@ -883,16 +883,16 @@ function installTestHarness() {
     }
     if (request === 'bull') {
       return class MockBullQueue {
-        constructor() {}
+        constructor() { }
         async add() { return { id: 'mock-job-1' }; }
-        process() {}
-        on() {}
+        process() { }
+        on() { }
       };
     }
     if (request === 'nodemailer' || request === 'playwright' || request === 'ejs') {
       return {
         renderFile: async () => '<html><body>Mock Invoice</body></html>',
-        chromium: { launch: async () => ({ newContext: async () => ({ newPage: async () => ({ setContent: async () => {}, pdf: async () => Buffer.from('%PDF-1.4') }) }), close: async () => {} }) },
+        chromium: { launch: async () => ({ newContext: async () => ({ newPage: async () => ({ setContent: async () => { }, pdf: async () => Buffer.from('%PDF-1.4') }) }), close: async () => { } }) },
         createTransport: () => ({ sendMail: async () => ({ messageId: 'mock' }) })
       };
     }
@@ -907,7 +907,7 @@ function installTestHarness() {
         return { cacheHelper, prisma };
       }
       if (resolved === path.join(backendRoot, 'utils', 'logger.js')) {
-        return { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
+        return { info: () => { }, warn: () => { }, error: () => { }, debug: () => { } };
       }
       if (resolved === path.join(backendRoot, 'jobs', 'email.job.js')) {
         return {

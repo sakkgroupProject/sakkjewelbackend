@@ -1,6 +1,6 @@
 # SAKK JEWEL ERP — Multi-Tenant SaaS Backend (`sakkjewelbackend`)
 
-> **Production-Grade Jewellery ERP API Engine**  
+> **Production-Grade jewellery ERP API Engine**  
 > Built with **Node.js**, **Express 5**, **PostgreSQL + Prisma 7**, **Bull/Redis**, and **Double-Entry Financial & Dual-Metal Accounting**.
 
 ---
@@ -13,7 +13,7 @@ SAKK JEWEL ERP enforces **server-side multi-tenant & branch isolation** across e
    - Self-service shop onboarding, plan/feature entitlements, branch/user quotas, tenant JSON export, backup snapshot & checksum verification, and Super Admin controls.
 2. **Auth, RBAC & Security (`auth`, `user`)**
    - JWT access/refresh tokens with server-side `UserSession` revocation, 16 roles + 50+ action permissions, dynamic branch manager OTP approvals, RFC 6238 Base32 HMAC-SHA1 2FA TOTP, HMAC-SHA256 Razorpay webhooks (`req.rawBody`), and rate limiting.
-3. **Jewellery Inventory, Pricing & Hallmarking (`product`, `gold-rate`, `diamond-rate`, `category`, `audit`)**
+3. **jewellery Inventory, Pricing & Hallmarking (`product`, `gold-rate`, `diamond-rate`, `category`, `audit`)**
    - Purity & fine-gold math (`purityHelper.js`), 22K derived gold rates, 4C diamond rate cards, atomic conditional stock updates (`InventoryBalance`), reservation holds, inter-branch stock transfers, physical stock audits, and BIS AHC Hallmarking batches (`[A-Z0-9]{6}` Gold/Silver HUID validation).
 4. **POS Billing, Returns, Schemes & Credit Memos (`pos-order`, `scheme`, `credit-memo`, `repair`, `imitation-sale`, `gold-bar-sale`, `order`, `payment`, `invoice`)**
    - Live cart pricing (Gold/Silver/Diamond mixed carts, making charges, wastage, scheme lock), `PAN > ₹2L` compliance, intra-state CGST/SGST vs inter-state IGST, offline `clientRequestId` idempotency, frozen invoice sales returns & QC (`restocked`/`damaged`/`melted`), layaway/approval memos, gift vouchers, gold savings schemes, old-gold exchange credit memos, bullion & imitation sales.

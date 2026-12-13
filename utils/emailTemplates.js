@@ -31,7 +31,7 @@ const formatDateTime = (d) => {
 };
 
 /**
- * Normalizes and extracts all jewelry specifications from an order item or product record.
+ * Normalizes and extracts all jewellery specifications from an order item or product record.
  */
 const extractItemDetails = (item) => {
   const p = item.product || {};
@@ -39,7 +39,7 @@ const extractItemDetails = (item) => {
   const stones = Array.isArray(p.stoneDetails) ? p.stoneDetails : (Array.isArray(item.stoneDetails) ? item.stoneDetails : []);
   const images = Array.isArray(p.images) ? p.images : (Array.isArray(item.images) ? item.images : []);
 
-  const name = item.name || item.productName || p.name || 'Jewelry Item';
+  const name = item.name || item.productName || p.name || 'jewellery Item';
   const sku = item.sku || p.sku || '';
   const tagId = item.tagId || p.tagId || '';
   const huid = item.huid || p.huid || '';
@@ -123,7 +123,7 @@ const extractItemDetails = (item) => {
 };
 
 /**
- * Renders an email-compatible table card displaying complete product jewelry specifications.
+ * Renders an email-compatible table card displaying complete product jewellery specifications.
  */
 const renderProductItemHtml = (item) => {
   const d = extractItemDetails(item);
@@ -306,7 +306,7 @@ const generateOrderConfirmationEmail = (order, user, snapshot = null) => {
           <!-- Product Details Section -->
           <div style="margin: 25px 0 15px 0;">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; border-bottom: 2px solid #0f172a; padding-bottom: 6px;">
-              Purchased Jewelry Specifications (${items.length} ${items.length === 1 ? 'Item' : 'Items'})
+              Purchased jewellery Specifications (${items.length} ${items.length === 1 ? 'Item' : 'Items'})
             </h3>
             ${itemsHtml}
           </div>
@@ -440,7 +440,7 @@ const generatePOSBillEmail = (posOrder, customerName, snapshot = null) => {
           <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #0f172a; text-align: center;">Store Purchase Receipt</h2>
           <p style="font-size: 15px; margin: 0 0 18px 0; color: #475569;">
             Dear <strong>${customerName}</strong>,<br/>
-            Thank you for shopping with us today at <strong>${biz.businessName}${biz.branchName ? ` (${biz.branchName})` : ''}</strong>. Please find below the details of your jewelry purchase and payment settlement.
+            Thank you for shopping with us today at <strong>${biz.businessName}${biz.branchName ? ` (${biz.branchName})` : ''}</strong>. Please find below the details of your jewellery purchase and payment settlement.
           </p>
 
           <!-- Store Receipt Meta -->
@@ -459,7 +459,7 @@ const generatePOSBillEmail = (posOrder, customerName, snapshot = null) => {
           <!-- Product Details Section -->
           <div style="margin: 25px 0 15px 0;">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; border-bottom: 2px solid #0f172a; padding-bottom: 6px;">
-              Purchased Jewelry Specifications (${items.length} ${items.length === 1 ? 'Item' : 'Items'})
+              Purchased jewellery Specifications (${items.length} ${items.length === 1 ? 'Item' : 'Items'})
             </h3>
             ${itemsHtml}
           </div>
@@ -709,7 +709,7 @@ const generateCreditMemoEmail = (creditMemo, customer, snapshot = null) => {
           </div>` : ''}
 
           <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 18px; margin: 20px 0; font-size: 13px; color: #1e40af; line-height: 1.5;">
-            <strong>Redemption Policy:</strong> This advance deposit is redeemable against future jewelry purchases or billing at ${biz.businessName}. Please quote Memo ID <strong>#${memoId}</strong> at billing settlement.
+            <strong>Redemption Policy:</strong> This advance deposit is redeemable against future jewellery purchases or billing at ${biz.businessName}. Please quote Memo ID <strong>#${memoId}</strong> at billing settlement.
           </div>
         </div>
 

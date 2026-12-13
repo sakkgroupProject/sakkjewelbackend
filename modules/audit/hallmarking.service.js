@@ -44,12 +44,12 @@ const createHallmarkBatch = async (tenantId, storeId, payload = {}, userId) => {
   return await prisma.$transaction(async (tx) => {
     const challanNumber = storeId
       ? await nextBranchDocumentNumber({
-          tenantId,
-          storeId,
-          docType: 'AHC_HALLMARK',
-          prefix: 'AHC',
-          padLength: 4
-        })
+        tenantId,
+        storeId,
+        docType: 'AHC_HALLMARK',
+        prefix: 'AHC',
+        padLength: 4
+      })
       : `AHC-${Date.now()}`;
 
     const itemsData = [];

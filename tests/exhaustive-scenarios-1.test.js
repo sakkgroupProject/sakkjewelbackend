@@ -5,7 +5,7 @@
  *   S1. Purity Helper (24K, 99.5, 916, 750, 585, 10K, 9K, zero/negative guards)
  *   S2. UTR Validation & Tenant-Scoped Collision Isolation
  *   S3. OTP Expiry, Attempt Lockout & Sandbox Master Bypass Guards
- *   S4. Jewellery Pricing Math (netWeight clamp, isManualPrice preservation, making-only discount, diamond fallback)
+ *   S4. jewelry Pricing Math (netWeight clamp, isManualPrice preservation, making-only discount, diamond fallback)
  *   S5. Inventory Negative Stock Guard, Reservations & Tag Print History
  *   S6. Multi-Tenant & Branch Security (spoof headers, branch restrictions, RBAC matrix, subscription read-only expiry)
  *   S7. Auth 409 Multi-Shop Disambiguation, Lockout, POS Override Limits & 2FA TOTP / Session Revocation
@@ -180,7 +180,7 @@ test('S3: OTP single-use consumption, 5-attempt lockout, and strict master bypas
   await assert.rejects(() => otpService.verifyOTP('9876500002', otp2));
 });
 
-test('S4: Jewellery Pricing handles netWeight clamp, manual price preservation, making-only discount & diamond fallback', async () => {
+test('S4: jewelry Pricing handles netWeight clamp, manual price preservation, making-only discount & diamond fallback', async () => {
   harness.resetAll();
   const { shopA } = await seedTwoIsolatedShops();
 

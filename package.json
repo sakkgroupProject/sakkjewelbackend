@@ -1,14 +1,14 @@
 {
-  "name": "jewellery_ecommercebackend",
+  "name": "jewelry_ecommercebackend",
   "version": "1.0.0",
-  "description": "jewellery_ecommercebackend all the jewellery CRUD operation of mobile application and website of backend",
-  "homepage": "https://github.com/itsminehubs/jewellery_ecommercebackend#readme",
+  "description": "jewelry_ecommercebackend all the jewelry CRUD operation of mobile application and website of backend",
+  "homepage": "https://github.com/itsminehubs/jewelry_ecommercebackend#readme",
   "bugs": {
-    "url": "https://github.com/itsminehubs/jewellery_ecommercebackend/issues"
+    "url": "https://github.com/itsminehubs/jewelry_ecommercebackend/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/itsminehubs/jewellery_ecommercebackend.git"
+    "url": "git+https://github.com/itsminehubs/jewelry_ecommercebackend.git"
   },
   "license": "ISC",
   "keywords": [

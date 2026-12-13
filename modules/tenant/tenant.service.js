@@ -12,7 +12,7 @@ const slugify = (str) =>
     .replace(/^-+|-+$/g, '') || 'shop';
 
 /**
- * Complete self-service jewelry shop registration:
+ * Complete self-service jewellery shop registration:
  * Creates Tenant + TenantSetting + Trial/Initial Subscription + Primary Branch
  * + BranchInvoiceSettings + Owner User + TenantMembership + Default Gold Rates & Categories.
  */

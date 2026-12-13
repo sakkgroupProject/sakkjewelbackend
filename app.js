@@ -32,6 +32,8 @@ const allowedOrigins = [
   "https://thesakkjewel.com",
   "http://www.thesakkjewel.com",
   "https://www.thesakkjewel.com",
+  "https://pos-sakk-jewel.netlify.app",
+  "https://sakk-jewel-erp.netlify.app",
   ...(process.env.CORS_ORIGINS || "")
     .split(",")
     .map(o => o.trim())

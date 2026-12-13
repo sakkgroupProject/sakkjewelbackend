@@ -20,7 +20,7 @@ const processOrderStatusUpdate = async ({ orderId, status }) => {
     await sendEmail({
       to: order.user.email,
       subject: `Order ${orderRef} Status Update: ${String(status || order.orderStatus).toUpperCase()}`,
-      html: `<p>Dear ${order.user.name || 'Customer'},</p><p>Your jewellery order <strong>${orderRef}</strong> at <strong>${storeName}</strong> is now <strong>${String(status || order.orderStatus).toUpperCase()}</strong>.</p><p>Thank you for choosing us.</p>`,
+      html: `<p>Dear ${order.user.name || 'Customer'},</p><p>Your jewelry order <strong>${orderRef}</strong> at <strong>${storeName}</strong> is now <strong>${String(status || order.orderStatus).toUpperCase()}</strong>.</p><p>Thank you for choosing us.</p>`,
       emailType: 'customer'
     });
   }

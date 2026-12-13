@@ -2,7 +2,7 @@ const defaultPrisma = require('../config/prisma');
 
 /**
  * Generates sequential invoice number CS-INV-001, CS-INV-002, etc.
- * Shared across POS Billing Invoices, Gold Bar Sales, Custom Jewelry Orders, and Online E-Commerce Orders.
+ * Shared across POS Billing Invoices, Gold Bar Sales, Custom jewellery Orders, and Online E-Commerce Orders.
  */
 async function generateInvoiceNumber(tx = defaultPrisma, tenantId = null) {
     const scope = tenantId ? { tenantId } : {};

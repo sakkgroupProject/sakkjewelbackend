@@ -37,6 +37,7 @@ prisma.$transaction = async (arg, txOptions) => {
     return await rawTransaction(arg, txOptions);
   }
   const ctx = rlsStorage.getStore();
+  const effectiveTxOptions = { maxWait: 10000, timeout: 15000, ...(txOptions || {}) };
   return await rawTransaction(async (tx) => {
     if (ctx && typeof tx.$executeRaw === 'function') {
       if (ctx.isPlatformAdmin) {
@@ -47,7 +48,7 @@ prisma.$transaction = async (arg, txOptions) => {
       }
     }
     return await arg(tx);
-  }, txOptions);
+  }, effectiveTxOptions);
 };
 
 /**

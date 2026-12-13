@@ -85,24 +85,24 @@ const getGSTSummary = async (tenantId, storeId, startDate, endDate) => {
   const [gbAgg, imAgg, onlineAgg] = await Promise.all([
     prisma.goldBarSale
       ? prisma.goldBarSale.aggregate({
-          where: { tenantId, ...(storeId ? { storeId } : {}), ...dateFilter },
-          _sum: { grandTotal: true, gstAmount: true },
-          _count: { id: true }
-        })
+        where: { tenantId, ...(storeId ? { storeId } : {}), ...dateFilter },
+        _sum: { grandTotal: true, gstAmount: true },
+        _count: { id: true }
+      })
       : { _sum: { grandTotal: 0, gstAmount: 0 }, _count: { id: 0 } },
     prisma.imitationSale
       ? prisma.imitationSale.aggregate({
-          where: { tenantId, ...(storeId ? { storeId } : {}), ...dateFilter },
-          _sum: { grandTotal: true, gstAmount: true },
-          _count: { id: true }
-        })
+        where: { tenantId, ...(storeId ? { storeId } : {}), ...dateFilter },
+        _sum: { grandTotal: true, gstAmount: true },
+        _count: { id: true }
+      })
       : { _sum: { grandTotal: 0, gstAmount: 0 }, _count: { id: 0 } },
     prisma.order
       ? prisma.order.aggregate({
-          where: { tenantId, ...(storeId ? { storeId } : {}), paymentStatus: { in: ['completed', 'COMPLETED'] }, ...dateFilter },
-          _sum: { grandTotal: true, subTotal: true, taxTotal: true },
-          _count: { id: true }
-        })
+        where: { tenantId, ...(storeId ? { storeId } : {}), paymentStatus: { in: ['completed', 'COMPLETED'] }, ...dateFilter },
+        _sum: { grandTotal: true, subTotal: true, taxTotal: true },
+        _count: { id: true }
+      })
       : { _sum: { grandTotal: 0, subTotal: 0, taxTotal: 0 }, _count: { id: 0 } }
   ]);
 
@@ -632,8 +632,8 @@ const getDualInventoryReconciliation = async (tenantId, storeId = null) => {
     prisma.metalAccount ? prisma.metalAccount.findMany({ where: { tenantId } }) : [],
     prisma.metalRateContract
       ? prisma.metalRateContract.findMany({
-          where: { tenantId, status: { in: ['open', 'partially_fixed'] } }
-        })
+        where: { tenantId, status: { in: ['open', 'partially_fixed'] } }
+      })
       : []
   ]);
 
@@ -726,7 +726,7 @@ module.exports = {
       },
       async (products) => {
         for (const p of products) {
-          const catName = p.category?.name || 'General Jewellery';
+          const catName = p.category?.name || 'General jewellery';
           stockByCategory.set(catName, (stockByCategory.get(catName) || 0) + Number(p.stock || 0));
 
           const ageDays = Math.floor((now - new Date(p.createdAt || now).getTime()) / 86400000);
@@ -790,7 +790,7 @@ module.exports = {
           }
 
           for (const it of o.items || []) {
-            const catName = it.product?.category?.name || 'General Jewellery';
+            const catName = it.product?.category?.name || 'General jewellery';
             salesByCategory.set(catName, (salesByCategory.get(catName) || 0) + Number(it.quantity || 1));
 
             const cost = Number(it.product?.purchasePrice || 0) * Number(it.quantity || 1);

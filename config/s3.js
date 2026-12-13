@@ -75,13 +75,13 @@ const uploadImage = async (filePath, folder = 'jewelry', options = {}) => {
  */
 const uploadMultipleImages = async (filePaths, folder = 'jewelry') => {
   try {
-    const uploadPromises = filePaths.map(filePath => 
+    const uploadPromises = filePaths.map(filePath =>
       uploadImage(filePath, folder)
     );
 
     const results = await Promise.all(uploadPromises);
     logger.info(`${results.length} images uploaded to S3`);
-    
+
     return results;
   } catch (error) {
     logger.error(`Failed to upload multiple images: ${error.message}`);
@@ -118,7 +118,7 @@ const deleteImage = async (publicId) => {
 const deleteMultipleImages = async (publicIds) => {
   const validIds = (publicIds || []).filter(Boolean);
   if (validIds.length === 0) return {};
-  
+
   try {
     const command = new DeleteObjectsCommand({
       Bucket: BUCKET_NAME,

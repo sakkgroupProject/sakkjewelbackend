@@ -29,7 +29,7 @@ exports.createCustomOrder = asyncHandler(async (req, res) => {
   }
 
   if (!payload.jewelryType) {
-    throw new ApiError(400, 'Jewelry type is required');
+    throw new ApiError(400, 'jewellery type is required');
   }
 
   const tenantId = req.tenantId;
@@ -72,25 +72,25 @@ exports.createCustomOrder = asyncHandler(async (req, res) => {
   const snapshot = await buildBusinessSnapshot({ tenantId, storeId });
   const orderNumber = storeId
     ? await nextBranchDocumentNumber({
-        tenantId,
-        storeId,
-        docType: 'CUSTOM',
-        prefix: `${snapshot?.invoicePrefix || 'INV'}-CUS`
-      })
+      tenantId,
+      storeId,
+      docType: 'CUSTOM',
+      prefix: `${snapshot?.invoicePrefix || 'INV'}-CUS`
+    })
     : `CUS-${Date.now()}`;
 
   const customOrder = await prisma.customOrder.create({
     data: {
       ...customOrderData,
       orderNumber,
-      description: payload.description || `Custom ${payload.jewelryType || 'Jewelry'} Order`,
+      description: payload.description || `Custom ${payload.jewelryType || 'jewellery'} Order`,
       estimatedPrice: calculatedTotal || 0
     }
   });
 
   if (payload.customerEmail) {
     const customerName = payload.customerName || req.user?.name || 'Customer';
-    const shopName = snapshot.businessName || snapshot.branchName || 'Jewelry Store';
+    const shopName = snapshot.businessName || snapshot.branchName || 'jewellery Store';
     const logoHtml = snapshot.logoUrl
       ? `<img src="${snapshot.logoUrl}" alt="${shopName}" style="max-width: 180px; height: auto;" />`
       : `<h2 style="margin:0;color:#111;">${shopName}</h2>`;
@@ -105,11 +105,11 @@ exports.createCustomOrder = asyncHandler(async (req, res) => {
         <div style="text-align: center; margin-bottom: 20px;">${logoHtml}</div>
         <hr style="border: 0; border-top: 1px solid #ccc; margin: 20px 0;">
         <p>Dear ${customerName},</p>
-        <p>We have received your custom jewelry request (<strong>${orderNumber}</strong>) at <strong>${shopName}</strong>.</p>
+        <p>We have received your custom jewellery request (<strong>${orderNumber}</strong>) at <strong>${shopName}</strong>.</p>
         <div style="background: #f9f9f9; padding: 15px; border-radius: 5px; margin: 20px 0;">
           <h4 style="margin-top: 0;">Design Specifications</h4>
           <ul style="list-style: none; padding: 0;">
-            <li><strong>Jewelry Type:</strong> ${payload.jewelryType || 'N/A'}</li>
+            <li><strong>jewellery Type:</strong> ${payload.jewelryType || 'N/A'}</li>
             <li><strong>Metal:</strong> ${payload.metalPreferences?.purity || ''} ${payload.metalPreferences?.metalColor || ''} ${payload.metalPreferences?.metalType || ''}</li>
             <li><strong>Stone:</strong> ${payload.stonePreferences?.stoneType || 'N/A'}</li>
           </ul>
@@ -374,7 +374,7 @@ exports.updateCustomOrderStatus = asyncHandler(async (req, res) => {
             voucherType: 'SALES',
             voucherNumber: customOrder.orderNumber,
             accountCode: '4001_SALES',
-            accountName: 'Custom Jewellery Sales Revenue',
+            accountName: 'Custom jewellery Sales Revenue',
             debit: 0,
             credit: netRev,
             referenceType: 'CustomOrder',

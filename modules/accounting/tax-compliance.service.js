@@ -52,12 +52,12 @@ const recordTaxWithholding = async (tenantId, storeId = null, payload = {}, user
   return await prisma.$transaction(async (tx) => {
     const entryNumber = storeId
       ? await nextBranchDocumentNumber({
-          tenantId,
-          storeId,
-          docType: isTds ? 'TDS' : 'TCS',
-          prefix: isTds ? 'TDS' : 'TCS',
-          padLength: 4
-        })
+        tenantId,
+        storeId,
+        docType: isTds ? 'TDS' : 'TCS',
+        prefix: isTds ? 'TDS' : 'TCS',
+        padLength: 4
+      })
       : `${isTds ? 'TDS' : 'TCS'}-${Date.now()}`;
 
     const entry = await tx.taxWithholdingEntry.create({
@@ -146,7 +146,7 @@ const recordTaxWithholding = async (tenantId, storeId = null, payload = {}, user
           referenceId: entry.id,
           notes: `TDS ${meta.sectionCode} withheld (${entryNumber})`,
           performedBy: userId
-        }, tx).catch(() => {});
+        }, tx).catch(() => { });
       } else if (!isTds) {
         const customerLedgerService = require('./customer-ledger.service');
         await customerLedgerService.recordTransactionPrisma({
@@ -160,7 +160,7 @@ const recordTaxWithholding = async (tenantId, storeId = null, payload = {}, user
           referenceModel: 'TaxWithholdingEntry',
           notes: `TCS ${meta.sectionCode} charged (${entryNumber})`,
           performedBy: userId
-        }, tx).catch(() => {});
+        }, tx).catch(() => { });
       }
     }
 
@@ -359,9 +359,9 @@ const verifyInventoryToGlReconciliation = async (tenantId, storeId = null) => {
     if (balIds.length > 0) orClauses.push({ id: { in: balIds } });
     const branchProducts = orClauses.length > 0
       ? await prisma.product.findMany({
-          where: { tenantId, deletedAt: null, stock: { gt: 0 }, OR: orClauses },
-          select: { id: true, stock: true, purchasePrice: true }
-        })
+        where: { tenantId, deletedAt: null, stock: { gt: 0 }, OR: orClauses },
+        select: { id: true, stock: true, purchasePrice: true }
+      })
       : [];
     finishedVal = branchProducts.reduce((s, p) => {
       const qty = balMap.has(p.id) ? balMap.get(p.id) : Number(p.stock || 0);
@@ -396,7 +396,7 @@ const verifyInventoryToGlReconciliation = async (tenantId, storeId = null) => {
   const varianceInr = Number((physicalTotalValuationInr - glInventoryNetInr).toFixed(2));
 
   return {
-    finishedJewelleryCostInr: Number(finishedVal.toFixed(2)),
+    finishedjewelryCostInr: Number(finishedVal.toFixed(2)),
     rawMetalCostInr: Number(rawVal.toFixed(2)),
     looseStoneCostInr: Number(stoneVal.toFixed(2)),
     physicalTotalValuationInr,

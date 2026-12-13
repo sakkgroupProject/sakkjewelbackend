@@ -232,7 +232,7 @@ test('C3: Bank Statement Reconciliation, Cash Flow, Multi-Branch Profitability &
     shop.primaryBranch.id,
     {
       voucherType: 'RECEIPT',
-      narration: 'Bank NEFT jewellery receipt',
+      narration: 'Bank NEFT jewelry receipt',
       lines: [
         { accountCode: '1002_BANK', debit: 80000, credit: 0 },
         { accountCode: '4001_SALES', debit: 0, credit: 80000 }
