@@ -557,6 +557,8 @@ const createPurchaseReturn = async (poId, returnData, userId, tenantId = null) =
     if (!['received', 'partially_received'].includes(po.status)) {
       throw ApiError.badRequest('Purchase return requires goods to be received first');
     }
+    const { assertPeriodUnlocked } = require('../accounting/accounting.service');
+    await assertPeriodUnlocked(tx, po.tenantId, new Date());
 
     const resolvedTenantId = tenantId || po.tenantId;
     const storeId = po.storeId || null;

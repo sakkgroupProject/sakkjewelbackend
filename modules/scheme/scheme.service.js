@@ -1247,6 +1247,8 @@ const requestClosureOTP = async (schemeId, performedBy, tenantId = null) => {
     if (scheme.status === 'closed' || scheme.status === 'redeemed') {
         throw new Error('Scheme is already closed or redeemed');
     }
+    const { assertPeriodUnlocked } = require('../accounting/accounting.service');
+    await assertPeriodUnlocked(scheme.tenantId, new Date());
 
     const otpService = require('../../utils/otpService');
     const otp = await otpService.generateAndStoreOTP(scheme.customer.phone, undefined, 'scheme_closure', null, {
@@ -1286,6 +1288,8 @@ const closeSchemeWithOTP = async (schemeId, otp, managementOtp, closureData, per
     if (scheme.status === 'closed' || scheme.status === 'redeemed') {
         throw new Error('Scheme is already closed or redeemed');
     }
+    const { assertPeriodUnlocked } = require('../accounting/accounting.service');
+    await assertPeriodUnlocked(scheme.tenantId, new Date());
 
     const isStaff = ['super_admin', 'business_owner', 'tenant_admin', 'admin', 'branch_manager', 'store_manager', 'sales_staff', 'sales_executive', 'accounts_finance', 'staff'].includes(userRole);
     if (!isStaff && scheme.customerId !== performedBy) {
@@ -1449,6 +1453,8 @@ const requestManagementClosureOTP = async (schemeId, performedBy, tenantId = nul
     if (scheme.status === 'closed' || scheme.status === 'redeemed') {
         throw new Error('Scheme is already closed or redeemed');
     }
+    const { assertPeriodUnlocked } = require('../accounting/accounting.service');
+    await assertPeriodUnlocked(scheme.tenantId, new Date());
 
     const { primary: approver } = await resolveAuthorizedManagementApprovers(scheme.tenantId, scheme.storeId, approverUserId);
     const maskedPhone = `${approver.phone.slice(0, 2)}XXXXXX${approver.phone.slice(-2)}`;

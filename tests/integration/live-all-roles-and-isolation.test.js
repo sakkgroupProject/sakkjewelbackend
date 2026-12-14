@@ -1,3 +1,5 @@
+process.env.NODE_ENV = 'test';
+process.env.DISABLE_QUEUES = 'true';
 require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,7 +78,7 @@ test('2. Platform Super Admin Login & Overview on Live Neon DB', async () => {
   assert.equal(ov.status, 200);
   const tenants = await api('/api/v1/platform/tenants', { token: platToken });
   assert.equal(tenants.status, 200);
-  const list = tenants.json?.data?.tenants || tenants.json?.data || [];
+  const list = tenants.json?.data?.items || tenants.json?.data?.tenants || tenants.json?.data || [];
   assert.ok(list.length >= 2, 'Expected both ABC Jewellers and XYZ Jewellers in platform tenants');
 });
 
@@ -92,7 +94,7 @@ test('3. Cross-Tenant Isolation: ABC Jewellers (TEN-001) vs XYZ Jewellers (TEN-0
   assert.equal(abcBranches.status, 200);
   const abcProds = await api('/api/v1/products', { token: abc.token });
   assert.equal(abcProds.status, 200);
-  const abcProdList = abcProds.json?.data?.products || abcProds.json?.data || [];
+  const abcProdList = abcProds.json?.data?.items || abcProds.json?.data?.products || abcProds.json?.data || [];
   assert.ok(abcProdList.length >= 3, 'ABC should see its 3 seeded products');
 
   // XYZ sees ONLY its own branches and 0 ABC products
@@ -103,7 +105,7 @@ test('3. Cross-Tenant Isolation: ABC Jewellers (TEN-001) vs XYZ Jewellers (TEN-0
 
   const xyzProds = await api('/api/v1/products', { token: xyz.token });
   assert.equal(xyzProds.status, 200);
-  const xyzProdList = xyzProds.json?.data?.products || xyzProds.json?.data || [];
+  const xyzProdList = xyzProds.json?.data?.items || xyzProds.json?.data?.products || xyzProds.json?.data || [];
   assert.equal(xyzProdList.length, 0, 'XYZ must see 0 products belonging to ABC');
 
   // Spoofed cross-tenant header & branch ID must be rejected with 403
@@ -165,7 +167,7 @@ test('5. Live POS Cart Calculation, Gold Rates & Cashbook on Neon DB', async () 
   assert.equal(rates.status, 200);
 
   const prodsRes = await api('/api/v1/products', { token: owner.token });
-  const prod = (prodsRes.json?.data?.products || prodsRes.json?.data || [])[0];
+  const prod = (prodsRes.json?.data?.items || prodsRes.json?.data?.products || prodsRes.json?.data || [])[0];
   assert.ok(prod?.id, 'Seeded product missing');
 
   const calc = await api('/api/v1/pos-orders/calculate-cart', {
@@ -178,7 +180,7 @@ test('5. Live POS Cart Calculation, Gold Rates & Cashbook on Neon DB', async () 
     }
   });
   assert.equal(calc.status, 200, `Cart calc failed: ${JSON.stringify(calc.json)}`);
-  assert.ok(Number(calc.json?.data?.grandTotal || calc.json?.data?.totalAmount || 0) > 0);
+  assert.ok(Number(calc.json?.data?.summary?.total || calc.json?.data?.grandTotal || calc.json?.data?.totalAmount || 0) > 0);
 
   const cb = await api('/api/v1/accounting/cashbook/ABC-MUM-01', { token: owner.token });
   assert.equal(cb.status, 200);

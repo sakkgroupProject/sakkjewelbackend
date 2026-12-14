@@ -16,8 +16,8 @@ const createRedisClient = () => {
   if (redisClient) {
     return redisClient;
   }
-  if (!Redis) {
-    logger.warn('ioredis module not found; using in-memory cache fallback');
+  if (!Redis || process.env.NODE_ENV === 'test' || process.env.DISABLE_QUEUES === 'true') {
+    logger.warn('Redis disabled in test/fallback mode; using in-memory cache fallback');
     return null;
   }
 
@@ -26,6 +26,7 @@ const createRedisClient = () => {
     port: process.env.REDIS_PORT || 6379,
     password: process.env.REDIS_PASSWORD || undefined,
     retryStrategy: (times) => {
+      if (times > 5 && !process.env.REDIS_HOST) return null;
       const delay = Math.min(times * 50, 2000);
       return delay;
     },

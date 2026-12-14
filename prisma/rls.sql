@@ -5,6 +5,22 @@
 -- Platform-level operations set:
 --   SET LOCAL app.is_platform_admin = 'true';
 
+-- Ensure non-BYPASSRLS application role exists so FORCE ROW LEVEL SECURITY is enforced
+-- even when the primary migration/connection user (e.g. neondb_owner) has BYPASSRLS.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sakk_app_role') THEN
+    CREATE ROLE sakk_app_role NOLOGIN NOBYPASSRLS;
+  END IF;
+  EXECUTE format('GRANT sakk_app_role TO %I', current_user);
+END $$;
+
+GRANT USAGE ON SCHEMA public TO sakk_app_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sakk_app_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sakk_app_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sakk_app_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO sakk_app_role;
+
 DO $$
 DECLARE
   tbl TEXT;
@@ -67,7 +83,19 @@ DECLARE
     'BankStatementEntry',
     'CustomerAppointment',
     'CustomerComplaint',
-    'SupportTicket'
+    'SupportTicket',
+    'DesignMaster',
+    'EmployeeAttendance',
+    'EmployeeLeave',
+    'GiftVoucher',
+    'GoldMetalLoan',
+    'HallmarkBatch',
+    'MetalRateContract',
+    'PayrollRun',
+    'SalesTarget',
+    'ShowroomMemo',
+    'TaxWithholdingEntry',
+    'WholesaleDealer'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP

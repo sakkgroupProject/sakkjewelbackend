@@ -3,6 +3,7 @@ const router = express.Router();
 const userController = require('./user.controller');
 const authValidation = require('../auth/auth.validation');
 const validate = require('../../middlewares/validate.middleware');
+const erpVal = require('../../validations/erp.validation');
 const { authenticate } = require('../../middlewares/auth.middleware');
 const { resolveTenantContext } = require('../../middlewares/tenantContext.middleware');
 const { resolveBranchContext } = require('../../middlewares/branchAccess.middleware');
@@ -16,7 +17,7 @@ router.use(authenticate, resolveTenantContext);
 router.get('/profile', userController.getProfile);
 router.get('/phone', userController.getUserByPhone);
 router.get('/search', userController.searchCustomers);
-router.post('/quick-customer', resolveBranchContext({ required: false }), userController.createQuickCustomer);
+router.post('/quick-customer', resolveBranchContext({ required: false }), validate(erpVal.createQuickCustomer), userController.createQuickCustomer);
 router.put('/profile', userController.updateProfile);
 router.post('/profile/image', profileImageUpload, userController.uploadProfileImage);
 
@@ -49,7 +50,7 @@ router.post('/fcm-token', userController.updateFcmToken);
 
 // Customer CRM: Appointments, Complaints, CLV Segments & Upcoming Birthdays/Anniversaries
 router.get('/crm/appointments', checkPermission(PERMISSIONS.CUSTOMER_VIEW), resolveBranchContext({ required: false }), userController.listAppointments);
-router.post('/crm/appointments', checkPermission(PERMISSIONS.CUSTOMER_VIEW), resolveBranchContext({ required: false }), userController.createAppointment);
+router.post('/crm/appointments', checkPermission(PERMISSIONS.CUSTOMER_VIEW), resolveBranchContext({ required: false }), validate(erpVal.createAppointment), userController.createAppointment);
 router.patch('/crm/appointments/:id', checkPermission(PERMISSIONS.CUSTOMER_VIEW), userController.updateAppointment);
 router.delete('/crm/appointments/:id', checkPermission(PERMISSIONS.CUSTOMER_VIEW), userController.deleteAppointment);
 router.get('/crm/complaints', checkPermission(PERMISSIONS.CUSTOMER_VIEW), userController.listComplaints);

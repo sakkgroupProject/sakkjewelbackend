@@ -240,20 +240,26 @@ const calculateCartPrice = async (items, storeId, lockedGoldRate = null, creditM
     let totalCartPureGoldRequirement = new Decimal(0);
 
     for (const item of items) {
-        const productData = await prisma.product.findFirst({
-            where: {
-                ...(tenantId ? { tenantId } : {}),
-                deletedAt: null,
-                OR: [
-                    { sku: item.sku },
-                    { huid: item.sku }
-                ]
-            },
-            include: { metalDetails: true, stoneDetails: true }
-        });
+        const lookupId = item.productId || item.product || item.id || null;
+        const lookupCode = item.sku || item.huid || null;
+        const orClauses = [];
+        if (lookupId) orClauses.push({ id: lookupId });
+        if (lookupCode) {
+            orClauses.push({ sku: lookupCode }, { huid: lookupCode });
+        }
+        const productData = orClauses.length > 0
+            ? await prisma.product.findFirst({
+                where: {
+                    ...(tenantId ? { tenantId } : {}),
+                    deletedAt: null,
+                    OR: orClauses
+                },
+                include: { metalDetails: true, stoneDetails: true }
+            })
+            : null;
 
         if (!productData) {
-            throw require('../../utils/ApiError').notFound(`Product not found for SKU: ${item.sku}`);
+            throw require('../../utils/ApiError').notFound(`Product not found for SKU/ID: ${lookupCode || lookupId}`);
         }
 
         const metalDetails = productData.metalDetails;
@@ -591,8 +597,11 @@ const calculateCartPrice = async (items, storeId, lockedGoldRate = null, creditM
             discountedMakingValue = decimalMax(0, makingValue.minus(totalDiscountAmount));
         }
 
-        // 7. Subtotal
-        const subtotal = metalValue.plus(discountedMakingValue).plus(lineStoneValue);
+        // 7. Subtotal (fallback to fixed product price/finalPrice when no metal/making/stone breakdown exists)
+        const baseFallbackPrice = toDecimal(productData.price || productData.finalPrice || 0).times(unitQty);
+        const subtotal = Number(metalValue) === 0 && Number(discountedMakingValue) === 0 && Number(lineStoneValue) === 0 && baseFallbackPrice.gt(0)
+            ? decimalMax(0, baseFallbackPrice.minus(manualDiscount))
+            : metalValue.plus(discountedMakingValue).plus(lineStoneValue);
 
         // 8. GST (dynamic product gstRate, default 3%)
         const gstRate = toDecimal(productData.gstRate || 3);
@@ -1343,17 +1352,51 @@ const createOrder = async (orderData) => {
             orderData.placeOfSupplyStateCode ||
             (orderData.customerGst ? String(orderData.customerGst).slice(0, 2) : branchStateCode)
         ).trim();
-        const resolvedTaxTotal = Number(orderData.totalGST || orderData.taxTotal || 0);
+        const rawItems = Array.isArray(orderData.items) ? orderData.items : [];
+        let computedLineSubTotal = 0;
+        let computedLineTax = 0;
+        let hasLinePrices = false;
+        for (const it of rawItems) {
+            const qty = Number(it.quantity ?? 1);
+            if (!Number.isFinite(qty) || qty <= 0) {
+                throw new ApiError(400, 'Every POS item must have a positive quantity');
+            }
+            const unitPrice = Number(it.price ?? it.unitPrice ?? 0);
+            const itemTax = Number(it.taxAmount ?? 0);
+            if (unitPrice < 0 || itemTax < 0) {
+                throw new ApiError(400, 'Item price and tax cannot be negative');
+            }
+            if (it.price !== undefined || it.unitPrice !== undefined) {
+                hasLinePrices = true;
+                // Support both per-unit price and line-total price conventions
+                const lineVal = it.totalAmount !== undefined && Number(it.totalAmount) > 0
+                    ? Math.max(0, Number(it.totalAmount) - itemTax)
+                    : unitPrice * qty;
+                computedLineSubTotal += lineVal;
+                computedLineTax += itemTax;
+            }
+        }
+
+        const resolvedSubTotal = Number(orderData.subTotal ?? orderData.subtotal ?? (hasLinePrices ? roundTo2(computedLineSubTotal) : 0));
+        const resolvedTaxTotal = Number(orderData.totalGST ?? orderData.taxTotal ?? (hasLinePrices ? roundTo2(computedLineTax) : 0));
+        const resolvedDiscount = Number(orderData.discount ?? orderData.discountTotal ?? 0);
+        const resolvedRoundOff = Number(orderData.roundOff ?? 0);
+        if (resolvedSubTotal < 0 || resolvedTaxTotal < 0 || resolvedDiscount < 0) {
+            throw new ApiError(400, 'Subtotal, tax, and discount cannot be negative');
+        }
         const isInterState = Boolean(branchStateCode && posStateCode && branchStateCode !== posStateCode);
         const igstTotal = isInterState ? roundTo2(resolvedTaxTotal) : 0;
         const cgstTotal = isInterState ? 0 : roundTo2(resolvedTaxTotal / 2);
         const sgstTotal = isInterState ? 0 : roundTo2(resolvedTaxTotal - cgstTotal);
 
-        const resolvedGrandTotal = Number(
-            orderData.grandTotal ||
-            ((orderData.subTotal || orderData.subtotal || 0) + resolvedTaxTotal - (orderData.discount || orderData.discountTotal || 0) + (orderData.roundOff || 0)) ||
-            0
-        );
+        const expectedGrandTotal = roundTo2(resolvedSubTotal + resolvedTaxTotal - resolvedDiscount + resolvedRoundOff);
+        const resolvedGrandTotal = Number(orderData.grandTotal ?? expectedGrandTotal);
+        if (resolvedGrandTotal < 0) {
+            throw new ApiError(400, 'Grand total cannot be negative');
+        }
+        if (hasLinePrices && rawItems.length > 0 && Math.abs(roundTo2(resolvedGrandTotal - expectedGrandTotal)) > 10) {
+            throw new ApiError(400, `Invoice Grand Total (₹${resolvedGrandTotal}) does not match computed line items total (₹${expectedGrandTotal})`);
+        }
         if (resolvedGrandTotal > 200000 && !orderData.customerPan) {
             throw new ApiError(400, 'PAN is mandatory for transactions above ₹2,00,000');
         }
@@ -2137,6 +2180,7 @@ const processReturn = async (orderId, returnData, performedBy, tenantId = null) 
         }
 
         const resolvedTenantId = tenantId || order.tenantId;
+        await assertPeriodUnlocked(tx, resolvedTenantId, new Date());
         const businessSnapshot = order.businessSnapshot || (await buildBusinessSnapshot({ tx, tenantId: resolvedTenantId, storeId: order.storeId }));
 
         let grossRefundTotal = 0;
@@ -2504,6 +2548,40 @@ const releaseReturnQC = async (returnId, { itemOutcomes = [], outcome = 'restock
                             });
                         }
                     }
+                    if (costBasis > 0 && tx.accountingEntry) {
+                        await tx.accountingEntry.createMany({
+                            data: [
+                                {
+                                    tenantId,
+                                    storeId: ret.storeId,
+                                    voucherType: 'JOURNAL',
+                                    voucherNumber: `QCM-${ret.returnNumber}`,
+                                    accountCode: '1310_RAW_METAL',
+                                    accountName: 'Raw Metal Stock',
+                                    debit: costBasis,
+                                    credit: 0,
+                                    narration: `Melted return stock reclassified from finished inventory: ${ret.returnNumber}`,
+                                    referenceId: ret.id,
+                                    referenceType: 'POSOrderReturn',
+                                    createdById: performedBy
+                                },
+                                {
+                                    tenantId,
+                                    storeId: ret.storeId,
+                                    voucherType: 'JOURNAL',
+                                    voucherNumber: `QCM-${ret.returnNumber}`,
+                                    accountCode: '1300_INVENTORY',
+                                    accountName: 'Jewellery Inventory',
+                                    debit: 0,
+                                    credit: costBasis,
+                                    narration: `Melted return stock reclassified from finished inventory: ${ret.returnNumber}`,
+                                    referenceId: ret.id,
+                                    referenceType: 'POSOrderReturn',
+                                    createdById: performedBy
+                                }
+                            ]
+                        });
+                    }
                 } else if (costBasis > 0 && tx.accountingEntry) {
                     await tx.accountingEntry.createMany({
                         data: [
@@ -2563,6 +2641,7 @@ const cancelPosOrder = async (orderId, reason = 'Cancelled by manager', performe
         if (order.returns && order.returns.length > 0) {
             throw ApiError.badRequest('Cannot cancel an order that already has return records');
         }
+        await assertPeriodUnlocked(tx, tenantId, order.createdAt || new Date());
 
         for (const item of order.items) {
             await inventoryService.updateStock(item.productId, item.quantity, {
@@ -2672,6 +2751,10 @@ const updateOrder = async (orderId, orderData) => {
             include: { items: true }
         });
         if (!existingOrder) throw new ApiError(404, 'Order not found');
+        if (['cancelled', 'returned'].includes(String(existingOrder.status || '').toLowerCase())) {
+            throw new ApiError(400, `Cannot edit POS order in ${existingOrder.status} status`);
+        }
+        await assertPeriodUnlocked(tx, existingOrder.tenantId, existingOrder.createdAt || new Date());
 
         for (const item of existingOrder.items) {
             await inventoryService.updateStock(item.productId, item.quantity, {
@@ -2705,13 +2788,18 @@ const updateOrder = async (orderId, orderData) => {
         }
 
         // Update the order details
+        const resolvedTaxTotal = Number(orderData.totalGST ?? orderData.taxTotal ?? 0);
+        const isIgstOrder = Boolean(existingOrder.isIgst || orderData.isIgst);
         const updatedOrder = await tx.pOSOrder.update({
             where: { id: orderId },
             data: {
                 customerId: orderData.customerId || null,
                 staffId: orderData.billedBy,
                 subTotal: orderData.subTotal || 0,
-                taxTotal: orderData.totalGST || 0,
+                taxTotal: resolvedTaxTotal,
+                cgstAmount: isIgstOrder ? 0 : roundTo2(resolvedTaxTotal / 2),
+                sgstAmount: isIgstOrder ? 0 : roundTo2(resolvedTaxTotal / 2),
+                igstAmount: isIgstOrder ? roundTo2(resolvedTaxTotal) : 0,
                 discountTotal: orderData.discount || 0,
                 grandTotal: orderData.grandTotal || 0,
                 cashPaid: totalCash,
@@ -2722,7 +2810,7 @@ const updateOrder = async (orderId, orderData) => {
                 items: {
                     create: orderData.items.map(item => ({
                         productId: item.product || item.productId || item.id, // accommodate payload formats
-                        quantity: 1,
+                        quantity: Math.max(1, Number(item.quantity || 1)),
                         unitPrice: item.price || item.unitPrice || 0,
                         metalRate: item.goldRateAtTime || item.metalRate || orderData.metalRate || orderData.currentRate || 0,
                         discount: item.discount || 0,
@@ -2731,7 +2819,13 @@ const updateOrder = async (orderId, orderData) => {
                     }))
                 }
             },
-            include: { items: true }
+            include: {
+                items: {
+                    include: {
+                        product: { select: { id: true, purchasePrice: true } }
+                    }
+                }
+            }
         });
 
         // Deduct new stock
@@ -2783,6 +2877,108 @@ const updateOrder = async (orderId, orderData) => {
                     performedBy: orderData.billedBy
                 }, tx);
             }
+        }
+
+        // Reverse prior GL entries for this order (net-zero per account so multiple edits remain exact)
+        if (tx.accountingEntry) {
+            const priorAcct = await tx.accountingEntry.findMany({
+                where: {
+                    tenantId: existingOrder.tenantId,
+                    referenceId: existingOrder.id,
+                    referenceType: { in: ['POSOrder', 'POSOrderEdit', 'POSOrderEditReversal'] }
+                }
+            });
+            const netByAccount = new Map();
+            for (const row of priorAcct) {
+                const key = row.accountCode;
+                const prev = netByAccount.get(key) || { accountCode: row.accountCode, accountName: row.accountName, net: 0 };
+                prev.net = roundTo2(prev.net + Number(row.debit || 0) - Number(row.credit || 0));
+                netByAccount.set(key, prev);
+            }
+            for (const acc of netByAccount.values()) {
+                if (Math.abs(acc.net) <= 0.009) continue;
+                await tx.accountingEntry.create({
+                    data: {
+                        tenantId: existingOrder.tenantId,
+                        storeId: existingOrder.storeId,
+                        voucherType: 'JOURNAL',
+                        voucherNumber: `REV-${existingOrder.orderNumber}`,
+                        accountCode: acc.accountCode,
+                        accountName: `${acc.accountName} (Edit Reversal)`,
+                        debit: acc.net < 0 ? roundTo2(Math.abs(acc.net)) : 0,
+                        credit: acc.net > 0 ? roundTo2(acc.net) : 0,
+                        referenceType: 'POSOrderEditReversal',
+                        referenceId: existingOrder.id,
+                        narration: `Reverse prior GL before POS Order ${existingOrder.orderNumber} edit`,
+                        createdById: orderData.billedBy
+                    }
+                });
+            }
+
+            // Re-post balanced GL entries for updated order
+            const editEntries = [];
+            if (totalCash > 0) editEntries.push({ accountCode: '1001_CASH', accountName: 'Branch Cash in Hand', debit: roundTo2(totalCash), credit: 0 });
+            if (totalOnline > 0) editEntries.push({ accountCode: '1002_BANK', accountName: 'Branch Bank / Card / UPI', debit: roundTo2(totalOnline), credit: 0 });
+            if (totalCredit > 0) editEntries.push({ accountCode: '1200_AR', accountName: 'Accounts Receivable (Udhar)', debit: roundTo2(totalCredit), credit: 0 });
+            const netSaleRev = Math.max(0, roundTo2(Number(updatedOrder.grandTotal) - Number(updatedOrder.taxTotal)));
+            if (netSaleRev > 0) editEntries.push({ accountCode: '4001_SALES', accountName: 'jewellery Sales Revenue', debit: 0, credit: netSaleRev });
+            if (Number(updatedOrder.taxTotal) > 0) editEntries.push({ accountCode: '2200_GST_OUTPUT', accountName: 'GST Output Payable', debit: 0, credit: roundTo2(updatedOrder.taxTotal) });
+
+            const editTenderTotal = roundTo2(totalCash + totalOnline + totalCredit);
+            const editDiff = roundTo2(Number(updatedOrder.grandTotal) - editTenderTotal);
+            if (Math.abs(editDiff) > 0.01 && Math.abs(editDiff) <= 10) {
+                editEntries.push({
+                    accountCode: '5030_ROUNDOFF',
+                    accountName: 'Invoice Round-Off Adjustment',
+                    debit: editDiff > 0 ? editDiff : 0,
+                    credit: editDiff < 0 ? Math.abs(editDiff) : 0
+                });
+            }
+            const editCostBasis = roundTo2(
+                (updatedOrder.items || []).reduce((sum, it) => {
+                    const unitCost = Number(it.product?.purchasePrice || 0);
+                    return sum + (unitCost > 0 ? unitCost * Number(it.quantity || 1) : 0);
+                }, 0)
+            );
+            if (editCostBasis > 0) {
+                editEntries.push({ accountCode: '5200_COGS', accountName: 'Cost of jewellery Sold', debit: editCostBasis, credit: 0 });
+                editEntries.push({ accountCode: '1300_INVENTORY', accountName: 'jewellery Inventory', debit: 0, credit: editCostBasis });
+            }
+            for (const entry of editEntries) {
+                await tx.accountingEntry.create({
+                    data: {
+                        tenantId: existingOrder.tenantId,
+                        storeId: existingOrder.storeId,
+                        voucherType: 'SALES',
+                        voucherNumber: existingOrder.orderNumber,
+                        accountCode: entry.accountCode,
+                        accountName: entry.accountName,
+                        debit: entry.debit,
+                        credit: entry.credit,
+                        referenceType: 'POSOrderEdit',
+                        referenceId: updatedOrder.id,
+                        narration: `Edited POS Sale ${existingOrder.orderNumber}`,
+                        createdById: orderData.billedBy
+                    }
+                });
+            }
+        }
+
+        if (tx.audit) {
+            await tx.audit.create({
+                data: {
+                    tenantId: existingOrder.tenantId,
+                    storeId: existingOrder.storeId,
+                    entityType: 'POSOrder',
+                    entityId: updatedOrder.id,
+                    action: 'EDIT',
+                    changes: {
+                        previousGrandTotal: existingOrder.grandTotal,
+                        newGrandTotal: updatedOrder.grandTotal
+                    },
+                    performedById: orderData.billedBy
+                }
+            });
         }
 
         return await getOrderById(existingOrder.id, tx);

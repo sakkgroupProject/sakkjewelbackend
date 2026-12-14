@@ -81,16 +81,36 @@ const updateStock = async (productId, quantityChange, options = {}) => {
   }
 
   if (storeId) {
-    await db.inventoryBalance.upsert({
-      where: { productId_storeId: { productId, storeId } },
-      update: { quantity: { increment: quantityChange } },
-      create: {
-        tenantId,
-        productId,
-        storeId,
-        quantity: Math.max(0, quantityChange)
+    if (quantityChange < 0) {
+      const absQty = Math.abs(quantityChange);
+      const existingBal = await db.inventoryBalance.findUnique({
+        where: { productId_storeId: { productId, storeId } }
+      });
+      if (existingBal) {
+        const balDec = await db.inventoryBalance.updateMany({
+          where: { productId, storeId, quantity: { gte: absQty } },
+          data: { quantity: { decrement: absQty } }
+        });
+        if (!balDec || balDec.count === 0) {
+          throw ApiError.badRequest(`Insufficient branch stock for product ${product.sku || product.name}`);
+        }
+      } else {
+        await db.inventoryBalance.create({
+          data: { tenantId, productId, storeId, quantity: 0 }
+        });
       }
-    });
+    } else {
+      await db.inventoryBalance.upsert({
+        where: { productId_storeId: { productId, storeId } },
+        update: { quantity: { increment: quantityChange } },
+        create: {
+          tenantId,
+          productId,
+          storeId,
+          quantity: Math.max(0, quantityChange)
+        }
+      });
+    }
   }
 
   // Record unique stock movement transaction

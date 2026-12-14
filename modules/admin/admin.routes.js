@@ -21,7 +21,21 @@ router.use(
   adminLimiter
 );
 
-router.get('/dashboard', adminController.getDashboard);
+router.get(
+  '/dashboard',
+  checkAnyPermission([
+    PERMISSIONS.VIEW_GLOBAL_REPORTS,
+    PERMISSIONS.VIEW_STORE_REPORTS,
+    PERMISSIONS.VIEW_FINANCIAL_REPORTS,
+    PERMISSIONS.POS_BILLING,
+    PERMISSIONS.STOCK_MANAGE,
+    PERMISSIONS.CUSTOMER_VIEW,
+    PERMISSIONS.MANAGE_EMPLOYEES,
+    PERMISSIONS.PURCHASE_ORDER_VIEW,
+    PERMISSIONS.MANUFACTURING_MANAGE
+  ]),
+  adminController.getDashboard
+);
 
 // Order Management
 router.get('/orders', checkAnyPermission([PERMISSIONS.ORDER_VIEW_ALL, PERMISSIONS.ORDER_VIEW_STORE]), adminController.getAllOrders);

@@ -7,6 +7,8 @@ const { resolveBranchContext } = require('../../middlewares/branchAccess.middlew
 const { requireActiveSubscription, requireFeature } = require('../../middlewares/subscriptionGuard.middleware');
 const { checkPermission, checkAnyPermission } = require('../../middlewares/rbac.middleware');
 const { PERMISSIONS } = require('../../utils/constants');
+const validate = require('../../middlewares/validate.middleware');
+const erpVal = require('../../validations/erp.validation');
 
 router.use(authenticate, resolveTenantContext, requireActiveSubscription({ allowReadOnly: true }), requireFeature('pos'));
 
@@ -14,12 +16,14 @@ router.post(
   '/',
   resolveBranchContext({ required: true }),
   checkPermission(PERMISSIONS.POS_BILLING),
+  validate(erpVal.createPosOrder),
   posOrderController.createOrder
 );
 router.post(
   '/calculate-cart',
   resolveBranchContext({ required: false }),
   checkPermission(PERMISSIONS.POS_BILLING),
+  validate(erpVal.calculatePosCart),
   posOrderController.calculateCart
 );
 router.get(
@@ -55,6 +59,7 @@ router.post(
   '/returns/:returnId/qc',
   resolveBranchContext({ required: false }),
   checkAnyPermission([PERMISSIONS.ORDER_REFUND, PERMISSIONS.BILLING_REFUND, PERMISSIONS.STOCK_MANAGE]),
+  validate(erpVal.releaseReturnQC),
   posOrderController.releaseReturnQC
 );
 router.get(
@@ -67,6 +72,7 @@ router.post(
   '/memos',
   resolveBranchContext({ required: true }),
   checkAnyPermission([PERMISSIONS.POS_BILLING, PERMISSIONS.STOCK_MANAGE]),
+  validate(erpVal.createShowroomMemo),
   posOrderController.createShowroomMemo
 );
 router.post(
@@ -90,6 +96,7 @@ router.post(
   '/gift-vouchers',
   resolveBranchContext({ required: false }),
   checkPermission(PERMISSIONS.POS_BILLING),
+  validate(erpVal.issueGiftVoucher),
   posOrderController.issueGiftVoucher
 );
 router.get(
@@ -106,18 +113,21 @@ router.put(
   '/:id',
   resolveBranchContext({ required: true }),
   checkAnyPermission([PERMISSIONS.ORDER_MODIFY, PERMISSIONS.POS_OVERRIDE_BILL, PERMISSIONS.POS_BILLING]),
+  validate(erpVal.updatePosOrder),
   posOrderController.updateOrder
 );
 router.post(
   '/:id/cancel',
   resolveBranchContext({ required: false }),
   checkAnyPermission([PERMISSIONS.BILLING_CANCEL, PERMISSIONS.ORDER_CANCEL]),
+  validate(erpVal.cancelPosOrder),
   posOrderController.cancelOrder
 );
 router.post(
   '/:id/return',
   resolveBranchContext({ required: false }),
   checkAnyPermission([PERMISSIONS.ORDER_REFUND, PERMISSIONS.BILLING_REFUND]),
+  validate(erpVal.processPosReturn),
   posOrderController.processReturn
 );
 

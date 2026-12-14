@@ -166,6 +166,8 @@ const createCreditMemo = asyncHandler(async (req, res) => {
     if (!customer || !paymentMethod) {
         return ApiResponse.error('Customer ID and paymentMethod are required', 400).send(res);
     }
+    const { assertPeriodUnlocked } = require('../accounting/accounting.service');
+    await assertPeriodUnlocked(req.tenantId, new Date());
 
     // Credit memos for advance/booking always use 22K benchmark; gold_exchange can record the exchanged old-gold purity
     const purityToUse = paymentMethod === 'gold_exchange' ? (referencePurity || exchangePurity || '22K') : '22K';
@@ -510,6 +512,8 @@ const deleteCreditMemo = asyncHandler(async (req, res) => {
     }
 
     await prisma.$transaction(async (tx) => {
+        const { assertPeriodUnlocked } = require('../accounting/accounting.service');
+        await assertPeriodUnlocked(tx, req.tenantId, creditMemo.createdAt || new Date());
         if (creditMemo.paymentMethod === 'gold_exchange' && Number(creditMemo.netMeltedGrams || 0) > 0 && tx.rawMetalStock) {
             const purity = creditMemo.exchangePurity || creditMemo.referencePurity || '22K';
             const storeRow = creditMemo.shopId

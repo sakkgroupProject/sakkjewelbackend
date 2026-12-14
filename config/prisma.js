@@ -30,6 +30,19 @@ const prisma = new PrismaClient({
 
 const rlsStorage = new AsyncLocalStorage();
 const rawTransaction = prisma.$transaction.bind(prisma);
+const rawDisconnect = prisma.$disconnect.bind(prisma);
+
+let appRoleAvailablePromise = null;
+const isAppRoleAvailable = async () => {
+  if (process.env.SAKK_ENFORCE_RLS === 'false') return false;
+  if (!appRoleAvailablePromise) {
+    appRoleAvailablePromise = pool
+      .query("SELECT 1 FROM pg_roles WHERE rolname = 'sakk_app_role' LIMIT 1")
+      .then((res) => (res?.rowCount || 0) > 0)
+      .catch(() => false);
+  }
+  return appRoleAvailablePromise;
+};
 
 // Automatically propagate request-scoped RLS tenant context into every Prisma transaction
 prisma.$transaction = async (arg, txOptions) => {
@@ -37,8 +50,12 @@ prisma.$transaction = async (arg, txOptions) => {
     return await rawTransaction(arg, txOptions);
   }
   const ctx = rlsStorage.getStore();
+  const useAppRole = await isAppRoleAvailable();
   const effectiveTxOptions = { maxWait: 10000, timeout: 15000, ...(txOptions || {}) };
   return await rawTransaction(async (tx) => {
+    if (useAppRole && typeof tx.$executeRawUnsafe === 'function') {
+      await tx.$executeRawUnsafe('SET LOCAL ROLE sakk_app_role');
+    }
     if (ctx && typeof tx.$executeRaw === 'function') {
       if (ctx.isPlatformAdmin) {
         await tx.$executeRaw`SELECT set_config('app.is_platform_admin', 'true', true)`;
@@ -49,6 +66,14 @@ prisma.$transaction = async (arg, txOptions) => {
     }
     return await arg(tx);
   }, effectiveTxOptions);
+};
+
+prisma.$disconnect = async () => {
+  try {
+    await rawDisconnect();
+  } finally {
+    await pool.end().catch(() => {});
+  }
 };
 
 /**
