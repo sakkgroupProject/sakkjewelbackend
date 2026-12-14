@@ -115,3 +115,40 @@ test('AUD-03: POS updateOrder reverses prior GL entries and reposts balanced Acc
     .reduce((s, e) => s + Number(e.debit || 0) - Number(e.credit || 0), 0);
   assert.equal(Number(netCashDebit.toFixed(2)), 12360);
 });
+
+test('SAKK Platform Team CRUD: create, list, role update & self-disable guard', async () => {
+  const platformService = require('../modules/platform/platform.service');
+  const superAdmin = await prisma.platformUser.create({
+    data: {
+      id: 'plat-sa-1',
+      email: 'sa@sakkgroup.test',
+      name: 'SAKK Super Admin',
+      password: 'hashed_pw',
+      role: 'platform_super_admin',
+      isActive: true
+    }
+  });
+
+  const support = await platformService.createPlatformUser(superAdmin.id, {
+    name: 'Support Agent',
+    email: 'support@sakkgroup.test',
+    password: 'Password@123',
+    role: 'platform_support'
+  });
+  assert.equal(support.role, 'platform_support');
+
+  const updated = await platformService.updatePlatformUser(superAdmin.id, support.id, {
+    role: 'subscription_manager',
+    isActive: false
+  });
+  assert.equal(updated.role, 'subscription_manager');
+  assert.equal(updated.isActive, false);
+
+  await assert.rejects(
+    () => platformService.updatePlatformUser(superAdmin.id, superAdmin.id, { isActive: false }),
+    /Cannot deactivate your own Super Admin account/i
+  );
+
+  const staff = await platformService.listPlatformUsers();
+  assert.ok(staff.some((u) => u.email === 'support@sakkgroup.test'));
+});

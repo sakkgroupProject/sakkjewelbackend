@@ -47,7 +47,8 @@ const listPlans = asyncHandler(async (req, res) => {
 });
 
 const upsertPlan = asyncHandler(async (req, res) => {
-  const data = await platformService.upsertPlan(req.platformUser.id, req.body);
+  const payload = { ...(req.body || {}), ...(req.params.id ? { id: req.params.id } : {}) };
+  const data = await platformService.upsertPlan(req.platformUser.id, payload);
   ApiResponse.success(data, 'Subscription plan saved').send(res);
 });
 
@@ -101,6 +102,21 @@ const retryFailedSubscriptions = asyncHandler(async (req, res) => {
   ApiResponse.success(data, 'Failed subscription recovery batch processed').send(res);
 });
 
+const listStaff = asyncHandler(async (req, res) => {
+  const data = await platformService.listPlatformUsers();
+  ApiResponse.success(data, 'Platform team fetched').send(res);
+});
+
+const createStaff = asyncHandler(async (req, res) => {
+  const data = await platformService.createPlatformUser(req.platformUser.id, req.body || {});
+  ApiResponse.created(data, 'Platform team member created').send(res);
+});
+
+const updateStaff = asyncHandler(async (req, res) => {
+  const data = await platformService.updatePlatformUser(req.platformUser.id, req.params.id, req.body || {});
+  ApiResponse.success(data, 'Platform team member updated').send(res);
+});
+
 module.exports = {
   login,
   getOverview,
@@ -119,5 +135,8 @@ module.exports = {
   listBackups,
   restoreBackup,
   getSystemHealth,
-  retryFailedSubscriptions
+  retryFailedSubscriptions,
+  listStaff,
+  createStaff,
+  updateStaff
 };

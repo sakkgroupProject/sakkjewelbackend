@@ -5,9 +5,9 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const prisma = require('../../config/prisma');
 const ApiError = require('../../utils/ApiError');
-const { comparePassword } = require('../../utils/hash');
+const { comparePassword, hashPassword } = require('../../utils/hash');
 const { generateTokens } = require('../../utils/jwt');
-const { SUBSCRIPTION_STATUS } = require('../../utils/constants');
+const { SUBSCRIPTION_STATUS, PLATFORM_ROLES } = require('../../utils/constants');
 
 const platformLogin = async (email, password) => {
   if (!email || !password) {
@@ -115,6 +115,7 @@ const getTenantDetails = async (platformUserId, tenantId, reason = 'Platform sup
       settings: true,
       subscription: { include: { plan: true } },
       branches: { include: { invoiceSettings: true } },
+      memberships: { include: { user: { select: { id: true, name: true, phone: true, email: true, role: true } } } },
       subscriptionInvoices: { orderBy: { issuedAt: 'desc' }, take: 20 }
     }
   });
@@ -512,6 +513,101 @@ const retryFailedSubscriptions = async (platformUserId) => {
   return { retriedCount: processed.length, subscriptions: processed };
 };
 
+const VALID_PLATFORM_ROLES = new Set(Object.values(PLATFORM_ROLES));
+
+const listPlatformUsers = async () => {
+  return await prisma.platformUser.findMany({
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      email: true,
+      phone: true,
+      name: true,
+      role: true,
+      isActive: true,
+      mfaEnabled: true,
+      lastLogin: true,
+      createdAt: true
+    }
+  });
+};
+
+const createPlatformUser = async (actorId, payload = {}) => {
+  const email = String(payload.email || '').trim().toLowerCase();
+  const name = String(payload.name || '').trim();
+  const password = String(payload.password || '');
+  const role = String(payload.role || PLATFORM_ROLES.PLATFORM_SUPPORT).trim();
+  const phone = payload.phone ? String(payload.phone).trim() : null;
+
+  if (!email || !name || password.length < 6) {
+    throw ApiError.badRequest('Name, valid email, and password (min 6 chars) are required');
+  }
+  if (!VALID_PLATFORM_ROLES.has(role)) {
+    throw ApiError.badRequest(`Invalid platform role: ${role}`);
+  }
+
+  const existing = await prisma.platformUser.findUnique({ where: { email } });
+  if (existing) throw ApiError.conflict('Platform staff email already exists');
+
+  const hashedPassword = await hashPassword(password);
+  const created = await prisma.platformUser.create({
+    data: { email, phone, name, password: hashedPassword, role, isActive: true },
+    select: { id: true, email: true, phone: true, name: true, role: true, isActive: true, createdAt: true }
+  });
+
+  await prisma.platformAuditLog.create({
+    data: {
+      platformUserId: actorId,
+      action: 'CREATE_PLATFORM_STAFF',
+      entityType: 'PlatformUser',
+      entityId: created.id,
+      changes: { email, role }
+    }
+  });
+  return created;
+};
+
+const updatePlatformUser = async (actorId, targetId, payload = {}) => {
+  const target = await prisma.platformUser.findUnique({ where: { id: targetId } });
+  if (!target) throw ApiError.notFound('Platform staff user not found');
+
+  const data = {};
+  if (payload.name !== undefined) data.name = String(payload.name).trim();
+  if (payload.phone !== undefined) data.phone = payload.phone ? String(payload.phone).trim() : null;
+  if (payload.role !== undefined) {
+    if (!VALID_PLATFORM_ROLES.has(payload.role)) {
+      throw ApiError.badRequest(`Invalid platform role: ${payload.role}`);
+    }
+    data.role = payload.role;
+  }
+  if (payload.isActive !== undefined) {
+    if (targetId === actorId && payload.isActive === false) {
+      throw ApiError.badRequest('Cannot deactivate your own Super Admin account');
+    }
+    data.isActive = Boolean(payload.isActive);
+  }
+  if (payload.password && String(payload.password).length >= 6) {
+    data.password = await hashPassword(String(payload.password));
+  }
+
+  const updated = await prisma.platformUser.update({
+    where: { id: targetId },
+    data,
+    select: { id: true, email: true, phone: true, name: true, role: true, isActive: true, updatedAt: true }
+  });
+
+  await prisma.platformAuditLog.create({
+    data: {
+      platformUserId: actorId,
+      action: 'UPDATE_PLATFORM_STAFF',
+      entityType: 'PlatformUser',
+      entityId: targetId,
+      changes: { role: updated.role, isActive: updated.isActive }
+    }
+  });
+  return updated;
+};
+
 module.exports = {
   platformLogin,
   getOverview,
@@ -530,5 +626,8 @@ module.exports = {
   listBackups,
   verifyAndRestoreBackup,
   getSystemHealthMetrics,
-  retryFailedSubscriptions
+  retryFailedSubscriptions,
+  listPlatformUsers,
+  createPlatformUser,
+  updatePlatformUser
 };

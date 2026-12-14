@@ -67,4 +67,9 @@ router.post(
   platformController.retryFailedSubscriptions
 );
 
+// SAKK GROUP Internal Platform Team CRUD (Super Admin only)
+router.get('/staff', requirePlatformRole(PLATFORM_ROLES.PLATFORM_SUPER_ADMIN), platformController.listStaff);
+router.post('/staff', requirePlatformRole(PLATFORM_ROLES.PLATFORM_SUPER_ADMIN), platformController.createStaff);
+router.patch('/staff/:id', requirePlatformRole(PLATFORM_ROLES.PLATFORM_SUPER_ADMIN), platformController.updateStaff);
+
 module.exports = router;
