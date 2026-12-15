@@ -88,6 +88,11 @@ const registerShopTenant = async (payload) => {
       }
     });
 
+    if (typeof tx.$executeRaw === 'function') {
+      await tx.$executeRaw`SELECT set_config('app.is_platform_admin', 'false', true)`;
+      await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${String(tenant.id)}, true)`;
+    }
+
     await tx.tenantSetting.create({
       data: { tenantId: tenant.id }
     });
