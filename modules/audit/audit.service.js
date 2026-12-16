@@ -1,4 +1,5 @@
 const prisma = require('../../config/prisma');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 
 const logStockChange = async (data, tx = null) => {
   const db = tx || prisma;
@@ -84,9 +85,7 @@ const getGlobalAudits = async (filters = {}, options = {}) => {
   }
 
   if (filters.startDate || filters.endDate) {
-    prismaFilters.createdAt = {};
-    if (filters.startDate) prismaFilters.createdAt.gte = new Date(filters.startDate);
-    if (filters.endDate) prismaFilters.createdAt.lte = new Date(filters.endDate);
+    prismaFilters.createdAt = parseDateRangeFilter(filters.startDate, filters.endDate);
   }
 
   if (filters.search && filters.search.trim()) {

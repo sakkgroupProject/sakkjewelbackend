@@ -2,6 +2,7 @@ const prisma = require('../../config/prisma');
 const { validateAndCheckDuplicateUtr } = require('../../utils/utrValidator');
 const { nextBranchDocumentNumber, buildBusinessSnapshot } = require('../../utils/businessSnapshot');
 const { assertPeriodUnlocked, postSimpleSaleAccounting } = require('../accounting/accounting.service');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 
 const creategoldBarSale = async (req, res) => {
   try {
@@ -10,11 +11,24 @@ const creategoldBarSale = async (req, res) => {
     const tenantId = req.tenantId;
     const storeId = req.branchId;
 
-    if (grandTotal > 200000 && !customerPan) {
+    const numQty = Math.max(1, parseInt(quantity, 10) || 1);
+    const numNetWeight = Number(netWeight);
+    const numMetalRate = Number(metalRate);
+    if (isNaN(numNetWeight) || numNetWeight <= 0 || isNaN(numMetalRate) || numMetalRate <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid positive netWeight and metalRate are required' });
+    }
+    const cleanPan = customerPan ? String(customerPan).trim().toUpperCase() : '';
+    if (Number(grandTotal) > 200000 && !cleanPan) {
       return res.status(400).json({ success: false, message: 'Customer PAN is mandatory for Gold Bar sales above ₹2 Lakhs' });
     }
-    if (customerPan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(customerPan)) {
+    if (cleanPan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
       return res.status(400).json({ success: false, message: 'Invalid Customer PAN format (e.g. ABCDE1234F)' });
+    }
+    if (customerId) {
+      const cust = await prisma.user.findFirst({ where: { id: customerId, tenantId }, select: { id: true } });
+      if (!cust) {
+        return res.status(404).json({ success: false, message: 'Customer not found in your shop' });
+      }
     }
 
     let finalNotes = notes || '';
@@ -74,22 +88,24 @@ const creategoldBarSale = async (req, res) => {
 
       // Deduct bullion pool if tracked in RawMetalStock for this branch & purity
       let bullionCostBasis = 0;
-      if (tx.rawMetalStock && storeId && purity && Number(netWeight) > 0) {
+      const totalSoldGrams = Number((numNetWeight * numQty).toFixed(3));
+      const cleanPurity = String(purity || '').replace(/%/g, '').trim();
+      if (tx.rawMetalStock && storeId && cleanPurity && totalSoldGrams > 0) {
         const rawPool = await tx.rawMetalStock.findFirst({
           where: {
             tenantId,
             storeId,
             metalType: { equals: 'gold', mode: 'insensitive' },
-            purity: { equals: String(purity), mode: 'insensitive' }
+            purity: { in: [cleanPurity, `${cleanPurity}%`], mode: 'insensitive' }
           }
         });
-        if (rawPool && Number(rawPool.balanceGrams) >= Number(netWeight)) {
+        if (rawPool && Number(rawPool.balanceGrams) >= totalSoldGrams) {
           if (Number(rawPool.avgCostPerGram || 0) > 0) {
-            bullionCostBasis = Number((Number(netWeight) * Number(rawPool.avgCostPerGram)).toFixed(2));
+            bullionCostBasis = Number((totalSoldGrams * Number(rawPool.avgCostPerGram)).toFixed(2));
           }
           await tx.rawMetalStock.update({
             where: { id: rawPool.id },
-            data: { balanceGrams: Number((Number(rawPool.balanceGrams) - Number(netWeight)).toFixed(3)) }
+            data: { balanceGrams: Number((Number(rawPool.balanceGrams) - totalSoldGrams).toFixed(3)) }
           });
         }
       }
@@ -149,13 +165,16 @@ const creategoldBarSale = async (req, res) => {
     res.status(201).json({ success: true, data: sale, message: 'Gold Bar sale created successfully' });
   } catch (error) {
     console.error('Error creating Gold Bar sale:', error);
-    res.status(500).json({ success: false, message: 'Failed to create Gold Bar sale', error: error.message });
+    const statusCode = error.statusCode || 500;
+    res.status(statusCode).json({ success: false, message: error.message || 'Failed to create Gold Bar sale', error: error.message });
   }
 };
 
 const getgoldBarSales = async (req, res) => {
   try {
-    const { page = 1, limit = 10, search = '', date = '', startDate = '', endDate = '' } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const { search = '', date = '', startDate = '', endDate = '' } = req.query;
     const skip = (page - 1) * limit;
 
     const where = {
@@ -164,22 +183,10 @@ const getgoldBarSales = async (req, res) => {
       ...(req.branchId && req.query.branchOnly === 'true' ? { storeId: req.branchId } : {})
     };
 
-    if (startDate && endDate) {
-      let start = new Date(startDate);
-      let end = new Date(endDate);
-      if (isNaN(start.getTime())) start = new Date();
-      if (isNaN(end.getTime())) end = new Date();
-      if (typeof endDate === 'string' && endDate.length <= 10) {
-        end.setHours(23, 59, 59, 999);
-      }
-      if (start > end) { const tmp = start; start = end; end = tmp; }
-      where.createdAt = { gte: start, lte: end };
+    if (startDate || endDate) {
+      where.createdAt = parseDateRangeFilter(startDate, endDate);
     } else if (date) {
-      const start = new Date(date);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(date);
-      end.setHours(23, 59, 59, 999);
-      where.createdAt = { gte: start, lte: end };
+      where.createdAt = parseDateRangeFilter(date, date);
     }
 
     if (search) {
@@ -198,7 +205,7 @@ const getgoldBarSales = async (req, res) => {
         take: parseInt(limit, 10),
         orderBy: { createdAt: 'desc' },
         include: {
-          customer: { include: { addresses: true } },
+          customer: { select: { id: true, name: true, phone: true, email: true, panNumber: true, gstNumber: true, addresses: true } },
           staff: { select: { id: true, name: true } }
         }
       }),
@@ -210,22 +217,27 @@ const getgoldBarSales = async (req, res) => {
       data: {
         items: sales,
         total,
-        page: parseInt(page, 10),
-        totalPages: Math.ceil(total / limit)
+        page,
+        totalPages: Math.max(1, Math.ceil(total / limit))
       }
     });
   } catch (error) {
     console.error('Error fetching Gold Bar sales:', error);
-    res.status(500).json({ success: false, message: 'Failed to fetch Gold Bar sales', error: error.message });
+    const statusCode = error.statusCode || 500;
+    res.status(statusCode).json({ success: false, message: error.message || 'Failed to fetch Gold Bar sales', error: error.message });
   }
 };
 
 const getgoldBarSaleById = async (req, res) => {
   try {
     const sale = await prisma.goldBarSale.findFirst({
-      where: { id: req.params.id, tenantId: req.tenantId },
+      where: {
+        id: req.params.id,
+        tenantId: req.tenantId,
+        ...(req.branchId && !req.membership?.canAccessAllBranches ? { storeId: req.branchId } : {})
+      },
       include: {
-        customer: { include: { addresses: true } },
+        customer: { select: { id: true, name: true, phone: true, email: true, panNumber: true, gstNumber: true, addresses: true } },
         staff: { select: { id: true, name: true } }
       }
     });

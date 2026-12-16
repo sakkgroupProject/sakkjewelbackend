@@ -581,9 +581,9 @@ const recordInstallment = async (schemeId, paymentData, performedBy, userRole = 
             throw new Error('Unauthorized: You can only deposit installments for your own savings scheme.');
         }
 
-        // Security check: Only staff at physical showrooms can record cash deposits
-        if (!isStaff && paymentData.method === 'cash') {
-            throw new Error('Cash payments cannot be recorded online. Please visit an authorized showroom to pay in cash.');
+        // Security check: Customers must pay online through verified Razorpay checkout, not direct staff recording
+        if (!isStaff) {
+            throw new Error('Customers must complete online installment payments through Razorpay checkout. Direct recording is restricted to showroom staff.');
         }
 
         const amount = Number(paymentData.amount);

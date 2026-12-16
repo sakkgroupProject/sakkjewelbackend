@@ -2,6 +2,7 @@ const prisma = require('../../config/prisma');
 const { validateAndCheckDuplicateUtr } = require('../../utils/utrValidator');
 const { nextBranchDocumentNumber, buildBusinessSnapshot } = require('../../utils/businessSnapshot');
 const { assertPeriodUnlocked, postSimpleSaleAccounting } = require('../accounting/accounting.service');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 
 const createImitationSale = async (req, res) => {
   try {
@@ -9,6 +10,22 @@ const createImitationSale = async (req, res) => {
     const staffId = req.user.id;
     const tenantId = req.tenantId;
     const storeId = req.branchId;
+
+    const cleanProductName = String(productName || '').trim();
+    const numUnitPrice = Number(unitPrice);
+    const numDiscount = Number(discount || 0);
+    if (!cleanProductName || isNaN(numUnitPrice) || numUnitPrice <= 0) {
+      return res.status(400).json({ success: false, message: 'Product Name and a valid positive Price are required' });
+    }
+    if (isNaN(numDiscount) || numDiscount < 0 || numDiscount > numUnitPrice) {
+      return res.status(400).json({ success: false, message: 'Discount must be between 0 and unitPrice' });
+    }
+    if (customerId) {
+      const cust = await prisma.user.findFirst({ where: { id: customerId, tenantId }, select: { id: true } });
+      if (!cust) {
+        return res.status(404).json({ success: false, message: 'Customer not found in your shop' });
+      }
+    }
 
     let finalNotes = notes || '';
     let validatedUtr = null;
@@ -51,6 +68,10 @@ const createImitationSale = async (req, res) => {
           paymentMode: paymentMode || 'cash',
           notes: finalNotes,
           businessSnapshot
+        },
+        include: {
+          staff: { select: { id: true, name: true } },
+          customer: { select: { id: true, name: true, phone: true, email: true, panNumber: true, gstNumber: true, addresses: true } }
         }
       });
 
@@ -74,13 +95,16 @@ const createImitationSale = async (req, res) => {
     res.status(201).json({ success: true, data: sale, message: 'Imitation sale created successfully' });
   } catch (error) {
     console.error('Error creating imitation sale:', error);
-    res.status(500).json({ success: false, message: 'Failed to create imitation sale', error: error.message });
+    const statusCode = error.statusCode || 500;
+    res.status(statusCode).json({ success: false, message: error.message || 'Failed to create imitation sale', error: error.message });
   }
 };
 
 const getImitationSales = async (req, res) => {
   try {
-    const { page = 1, limit = 10, search = '', date = '', startDate = '', endDate = '' } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const { search = '', date = '', startDate = '', endDate = '' } = req.query;
     const skip = (page - 1) * limit;
 
     const where = {
@@ -89,22 +113,10 @@ const getImitationSales = async (req, res) => {
       ...(req.branchId && req.query.branchOnly === 'true' ? { storeId: req.branchId } : {})
     };
 
-    if (startDate && endDate) {
-      let start = new Date(startDate);
-      let end = new Date(endDate);
-      if (isNaN(start.getTime())) start = new Date();
-      if (isNaN(end.getTime())) end = new Date();
-      if (typeof endDate === 'string' && endDate.length <= 10) {
-        end.setHours(23, 59, 59, 999);
-      }
-      if (start > end) { const tmp = start; start = end; end = tmp; }
-      where.createdAt = { gte: start, lte: end };
+    if (startDate || endDate) {
+      where.createdAt = parseDateRangeFilter(startDate, endDate);
     } else if (date) {
-      const start = new Date(date);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(date);
-      end.setHours(23, 59, 59, 999);
-      where.createdAt = { gte: start, lte: end };
+      where.createdAt = parseDateRangeFilter(date, date);
     }
 
     if (search) {
@@ -141,7 +153,8 @@ const getImitationSales = async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching imitation sales:', error);
-    res.status(500).json({ success: false, message: 'Failed to fetch imitation sales', error: error.message });
+    const statusCode = error.statusCode || 500;
+    res.status(statusCode).json({ success: false, message: error.message || 'Failed to fetch imitation sales', error: error.message });
   }
 };
 

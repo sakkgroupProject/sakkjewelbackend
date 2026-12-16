@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../../config/prisma');
 const ApiError = require('../../utils/ApiError');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 const { generatePDF, amountToWords } = require('../../utils/pdfService');
 const { nextBranchDocumentNumber, buildBusinessSnapshot } = require('../../utils/businessSnapshot');
 const inventoryService = require('../product/inventory.service');
@@ -88,6 +89,8 @@ const getPurchaseOrders = async (filters = {}, tenantId = null, storeId = null) 
   if (storeId) where.storeId = storeId;
   if (filters.status) where.status = filters.status;
   if (filters.vendor || filters.vendorId) where.vendorId = filters.vendor || filters.vendorId;
+  const dateFilter = parseDateRangeFilter(filters.startDate, filters.endDate);
+  if (dateFilter) where.createdAt = dateFilter;
 
   const page = Number(filters.page) || 1;
   const limit = Number(filters.limit) || 10;
@@ -558,7 +561,7 @@ const createPurchaseReturn = async (poId, returnData, userId, tenantId = null) =
       throw ApiError.badRequest('Purchase return requires goods to be received first');
     }
     const { assertPeriodUnlocked } = require('../accounting/accounting.service');
-    await assertPeriodUnlocked(tx, po.tenantId, new Date());
+    await assertPeriodUnlocked(po.tenantId, new Date());
 
     const resolvedTenantId = tenantId || po.tenantId;
     const storeId = po.storeId || null;

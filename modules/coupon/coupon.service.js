@@ -2,9 +2,10 @@ const prisma = require('../../config/prisma');
 const ApiError = require('../../utils/ApiError');
 
 const validateCoupon = async (code, userId, cartTotal, tenantId = null) => {
-  const coupon = tenantId
-    ? await prisma.coupon.findUnique({ where: { tenantId_code: { tenantId, code } } })
-    : await prisma.coupon.findFirst({ where: { code } });
+  if (!tenantId) {
+    throw ApiError.badRequest('Tenant context is required to validate coupon');
+  }
+  const coupon = await prisma.coupon.findUnique({ where: { tenantId_code: { tenantId, code } } });
 
   if (!coupon || !coupon.isActive) {
     throw ApiError.notFound('Invalid or inactive coupon code');

@@ -921,7 +921,7 @@ const createOrder = async (orderData) => {
 
                     // Rule 7: Bullion restriction
                     if (category.includes('coin') || category.includes('bar') || title.includes('coin') || title.includes('gold bar')) {
-                        throw new Error(`Bullion Restriction: Scheme is not applicable to coins or bars (${product.title || product.name}). Applicable to jewellery.`);
+                        throw new ApiError(400, `Bullion Restriction: Scheme is not applicable to coins or bars (${product.title || product.name}). Applicable to jewellery.`);
                     }
 
                     const itemNetWeight = Number(item.netWeight || product.metalDetails?.netWeight || product.netWeight || product.weight || 0) * (item.quantity || 1);
@@ -956,16 +956,16 @@ const createOrder = async (orderData) => {
                     where: { id: targetSchemeId, tenantId },
                     include: { customer: true, installments: true }
                 });
-                if (!scheme) throw new Error(`Scheme #${targetSchemeId} not found`);
+                if (!scheme) throw new ApiError(404, `Scheme #${targetSchemeId} not found`);
 
                 // Rule 10: Only the person in whose name the scheme is registered can redeem it
                 if (scheme.customerId !== orderData.customerId) {
-                    throw new Error('SECURITY ALERT: Unauthorized scheme redemption attempt. Scheme does not belong to this customer (Rule 10).');
+                    throw new ApiError(403, 'SECURITY ALERT: Unauthorized scheme redemption attempt. Scheme does not belong to this customer (Rule 10).');
                 }
 
-                if (scheme.status === 'closed') throw new Error(`Scheme #${scheme.schemeId || scheme.id} is already closed`);
+                if (scheme.status === 'closed') throw new ApiError(400, `Scheme #${scheme.schemeId || scheme.id} is already closed`);
                 if (scheme.status === 'redeemed' && Number(scheme.accumulatedGrams || 0) <= Number(scheme.redeemedGrams || 0)) {
-                    throw new Error(`Scheme #${scheme.schemeId || scheme.id} has already been fully redeemed`);
+                    throw new ApiError(400, `Scheme #${scheme.schemeId || scheme.id} has already been fully redeemed`);
                 }
 
                 // Rule 5, 13 & 22: Tiered Benefit Ratio (4 Tiers)
@@ -999,15 +999,15 @@ const createOrder = async (orderData) => {
                 // Rule 9: PAN card mandatory for purchases exceeding ₹2,00,000
                 const customerPan = scheme.customer?.panNumber || orderData.customerPan;
                 if (totalOrderAmount > 200000 && !customerPan) {
-                    throw new Error('Rule 9 Mandatory Requirement: PAN card is required for jewellery purchases exceeding ₹2,00,000.');
+                    throw new ApiError(400, 'Rule 9 Mandatory Requirement: PAN card is required for jewellery purchases exceeding ₹2,00,000.');
                 }
 
                 // Rule 18 & 19: No additional promotional coupons or vouchers can be combined with scheme benefit
                 if (orderData.couponCode || orderData.voucherCode) {
-                    throw new Error('Rule 18 & 19 Restriction: Additional promotional coupons or vouchers cannot be combined with scheme benefit redemption.');
+                    throw new ApiError(400, 'Rule 18 & 19 Restriction: Additional promotional coupons or vouchers cannot be combined with scheme benefit redemption.');
                 }
                 if (orderData.discount && Number(orderData.discount) > 0 && !orderData.isSchemeDiscount) {
-                    throw new Error('Rule 18 & 19 Restriction: Additional manual discounts cannot be combined with scheme benefit redemption.');
+                    throw new ApiError(400, 'Rule 18 & 19 Restriction: Additional manual discounts cannot be combined with scheme benefit redemption.');
                 }
 
                 // Rule 26 & Dynamic Tenant Management Authorization: Dual OTP Verification
@@ -1042,18 +1042,18 @@ const createOrder = async (orderData) => {
 
                 // Step 1: Mandatory Customer OTP Verification
                 if (!schemeOtp && !customerPreVerified && !orderData.overrideSchemeOtp) {
-                    throw new Error(`Rule 26 Mandatory Requirement: Customer OTP verification is required to authorize redemption of scheme #${scheme.schemeId || scheme.id}.`);
+                    throw new ApiError(400, `Rule 26 Mandatory Requirement: Customer OTP verification is required to authorize redemption of scheme #${scheme.schemeId || scheme.id}.`);
                 }
-                if (schemeOtp && !orderData.overrideSchemeOtp) {
+                if (schemeOtp && !customerPreVerified && !orderData.overrideSchemeOtp) {
                     const otpService = require('../../utils/otpService');
                     await otpService.verifyOTP(scheme.customer.phone, schemeOtp, true);
                 }
 
                 // Step 2: Mandatory Tenant Management OTP Verification
                 if (!managementOtp && !mgmtPreVerified && !orderData.overrideSchemeOtp) {
-                    throw new Error(`Management Security Alert: Authorized management OTP verification is mandatory for scheme #${scheme.schemeId || scheme.id}.`);
+                    throw new ApiError(400, `Management Security Alert: Authorized management OTP verification is mandatory for scheme #${scheme.schemeId || scheme.id}.`);
                 }
-                if (managementOtp && !orderData.overrideSchemeOtp) {
+                if (managementOtp && !mgmtPreVerified && !orderData.overrideSchemeOtp) {
                     const otpService = require('../../utils/otpService');
                     let isMgmtValid = false;
                     try {
@@ -1093,6 +1093,7 @@ const createOrder = async (orderData) => {
                 let missingGrams = 0;
                 let newStatus = 'redeemed';
                 let schemeRedemptionAudit = null;
+                let schemeGoldRateUsed = null;
 
                 if (scheme.schemeType === 'GOLD') {
                     const totalAccumulated = Number(scheme.accumulatedGrams || 0);
@@ -1100,7 +1101,7 @@ const createOrder = async (orderData) => {
                     const availableGrams = Number(Math.max(0, totalAccumulated - currentRedeemed).toFixed(4));
 
                     if (availableGrams <= 0) {
-                        throw new Error(`Scheme #${scheme.schemeId || scheme.id} has zero remaining gold grams available for redemption.`);
+                        throw new ApiError(400, `Scheme #${scheme.schemeId || scheme.id} has zero remaining gold grams available for redemption.`);
                     }
 
                     const weightToDebitAgainst = remainingGoldWeightToCover > 0 ? remainingGoldWeightToCover : availableGrams;
@@ -1111,7 +1112,6 @@ const createOrder = async (orderData) => {
                     newStatus = leftoverGrams > 0.0001 ? 'partially_redeemed' : 'redeemed';
                     remainingGoldWeightToCover = Math.max(0, remainingGoldWeightToCover - gramsDebited);
 
-                    let schemeGoldRateUsed = null;
                     const p = String(scheme.purity || '22K').trim().toUpperCase();
                     const aliases = (p === '22K' || p === '916' || p === '22KT') ? ['22K', '916', '22KT'] :
                         (p === '18K' || p === '750' || p === '18KT') ? ['18K', '750', '18KT'] :
@@ -1248,7 +1248,12 @@ const createOrder = async (orderData) => {
                         const { cacheHelper } = require('../../config');
                         if (cacheHelper) {
                             const cachedAuth = await cacheHelper.get(`credit_memo_auth_${authToken}`);
-                            if (cachedAuth && !cachedAuth.used && cachedAuth.memoIds?.includes(memo.memoId)) {
+                            if (
+                                cachedAuth &&
+                                !cachedAuth.used &&
+                                (!cachedAuth.tenantId || cachedAuth.tenantId === tenantId) &&
+                                cachedAuth.memoIds?.includes(memo.memoId)
+                            ) {
                                 authValid = true;
                             }
                         }
@@ -1266,7 +1271,7 @@ const createOrder = async (orderData) => {
                             otpVerified = true;
                         } else {
                             const otpService = require('../../utils/otpService');
-                            const otpKey = `credit_memo_otp_${memo.memoId}`;
+                            const otpKey = `credit_memo_otp_${tenantId}:${memo.memoId}`;
                             try {
                                 await otpService.verifyOTP(otpKey, String(otp).trim(), false);
                                 otpVerified = true;
@@ -1653,8 +1658,10 @@ const createOrder = async (orderData) => {
 };
 
 const getStoreOrders = async (shop_id, query = {}, tenantId = null) => {
-    const { page = 1, limit = 20, search = '', startDate, endDate } = query;
-    const skip = (Number(page) - 1) * Number(limit);
+    const page = Math.max(1, parseInt(query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 20));
+    const { search = '', orderId = '', startDate, endDate } = query;
+    const skip = (page - 1) * limit;
 
     let storeId = shop_id;
     if (shop_id) {
@@ -1681,7 +1688,14 @@ const getStoreOrders = async (shop_id, query = {}, tenantId = null) => {
         where.createdAt = { gte: s, lte: e };
     }
 
-    if (search) {
+    if (orderId) {
+        const cleanOrderId = String(orderId).trim();
+        where.OR = [
+            { id: cleanOrderId },
+            { orderNumber: { equals: cleanOrderId, mode: 'insensitive' } },
+            { orderNumber: { contains: cleanOrderId, mode: 'insensitive' } }
+        ];
+    } else if (search) {
         where.OR = [
             { orderNumber: { contains: search, mode: 'insensitive' } },
             { customer: { name: { contains: search, mode: 'insensitive' } } },
@@ -2180,7 +2194,7 @@ const processReturn = async (orderId, returnData, performedBy, tenantId = null) 
         }
 
         const resolvedTenantId = tenantId || order.tenantId;
-        await assertPeriodUnlocked(tx, resolvedTenantId, new Date());
+        await assertPeriodUnlocked(resolvedTenantId, new Date());
         const businessSnapshot = order.businessSnapshot || (await buildBusinessSnapshot({ tx, tenantId: resolvedTenantId, storeId: order.storeId }));
 
         let grossRefundTotal = 0;
@@ -2641,7 +2655,7 @@ const cancelPosOrder = async (orderId, reason = 'Cancelled by manager', performe
         if (order.returns && order.returns.length > 0) {
             throw ApiError.badRequest('Cannot cancel an order that already has return records');
         }
-        await assertPeriodUnlocked(tx, tenantId, order.createdAt || new Date());
+        await assertPeriodUnlocked(tenantId, order.createdAt || new Date());
 
         for (const item of order.items) {
             await inventoryService.updateStock(item.productId, item.quantity, {
@@ -2754,7 +2768,7 @@ const updateOrder = async (orderId, orderData) => {
         if (['cancelled', 'returned'].includes(String(existingOrder.status || '').toLowerCase())) {
             throw new ApiError(400, `Cannot edit POS order in ${existingOrder.status} status`);
         }
-        await assertPeriodUnlocked(tx, existingOrder.tenantId, existingOrder.createdAt || new Date());
+        await assertPeriodUnlocked(existingOrder.tenantId, existingOrder.createdAt || new Date());
 
         for (const item of existingOrder.items) {
             await inventoryService.updateStock(item.productId, item.quantity, {
@@ -2778,18 +2792,24 @@ const updateOrder = async (orderId, orderData) => {
 
         // Calculate new payments
         let totalCash = 0;
-        let totalOnline = 0;
+        let totalCard = 0;
+        let totalUpi = 0;
         let totalCredit = 0;
 
         for (const payment of orderData.payments || []) {
-            if (payment.method === 'cash') totalCash += payment.amount;
-            else if (['card', 'upi', 'online', 'bank_transfer', 'neft_rtgs', 'neft', 'rtgs'].includes(payment.method)) totalOnline += payment.amount;
-            else if (payment.method === 'credit' || payment.method === 'udhar') totalCredit += payment.amount;
+            const amt = Number(payment.amount || 0);
+            if (payment.method === 'cash') totalCash += amt;
+            else if (payment.method === 'upi') totalUpi += amt;
+            else if (['card', 'online', 'bank_transfer', 'neft_rtgs', 'neft', 'rtgs', 'cheque'].includes(payment.method)) totalCard += amt;
+            else if (payment.method === 'credit' || payment.method === 'udhar') totalCredit += amt;
         }
 
         // Update the order details
         const resolvedTaxTotal = Number(orderData.totalGST ?? orderData.taxTotal ?? 0);
-        const isIgstOrder = Boolean(existingOrder.isIgst || orderData.isIgst);
+        const isIgstOrder = Boolean(Number(existingOrder.igstTotal || 0) > 0 || orderData.isIgst);
+        const cgstTotal = isIgstOrder ? 0 : roundTo2(resolvedTaxTotal / 2);
+        const sgstTotal = isIgstOrder ? 0 : roundTo2(resolvedTaxTotal - cgstTotal);
+        const igstTotal = isIgstOrder ? roundTo2(resolvedTaxTotal) : 0;
         const updatedOrder = await tx.pOSOrder.update({
             where: { id: orderId },
             data: {
@@ -2797,14 +2817,14 @@ const updateOrder = async (orderId, orderData) => {
                 staffId: orderData.billedBy,
                 subTotal: orderData.subTotal || 0,
                 taxTotal: resolvedTaxTotal,
-                cgstAmount: isIgstOrder ? 0 : roundTo2(resolvedTaxTotal / 2),
-                sgstAmount: isIgstOrder ? 0 : roundTo2(resolvedTaxTotal / 2),
-                igstAmount: isIgstOrder ? roundTo2(resolvedTaxTotal) : 0,
+                cgstTotal,
+                sgstTotal,
+                igstTotal,
                 discountTotal: orderData.discount || 0,
                 grandTotal: orderData.grandTotal || 0,
                 cashPaid: totalCash,
-                cardPaid: totalOnline,
-                upiPaid: 0,
+                cardPaid: totalCard,
+                upiPaid: totalUpi,
                 creditUsed: totalCredit,
                 notes: orderData.notes,
                 items: {
@@ -2852,7 +2872,7 @@ const updateOrder = async (orderId, orderData) => {
             await cashbookService.updateCashbookOnEventPrisma(existingOrder.storeId, cashDiff, 'cash', cashDiff > 0 ? 'sale' : 'refund', tx);
         }
 
-        const onlineDiff = totalOnline - Number(existingOrder.cardPaid);
+        const onlineDiff = (totalCard + totalUpi) - (Number(existingOrder.cardPaid || 0) + Number(existingOrder.upiPaid || 0));
         if (onlineDiff !== 0 && cashbookService.updateCashbookOnEventPrisma) {
             await cashbookService.updateCashbookOnEventPrisma(existingOrder.storeId, onlineDiff, 'upi', onlineDiff > 0 ? 'sale' : 'refund', tx);
         }
@@ -2918,13 +2938,13 @@ const updateOrder = async (orderId, orderData) => {
             // Re-post balanced GL entries for updated order
             const editEntries = [];
             if (totalCash > 0) editEntries.push({ accountCode: '1001_CASH', accountName: 'Branch Cash in Hand', debit: roundTo2(totalCash), credit: 0 });
-            if (totalOnline > 0) editEntries.push({ accountCode: '1002_BANK', accountName: 'Branch Bank / Card / UPI', debit: roundTo2(totalOnline), credit: 0 });
+            if (totalCard + totalUpi > 0) editEntries.push({ accountCode: '1002_BANK', accountName: 'Branch Bank / Card / UPI', debit: roundTo2(totalCard + totalUpi), credit: 0 });
             if (totalCredit > 0) editEntries.push({ accountCode: '1200_AR', accountName: 'Accounts Receivable (Udhar)', debit: roundTo2(totalCredit), credit: 0 });
             const netSaleRev = Math.max(0, roundTo2(Number(updatedOrder.grandTotal) - Number(updatedOrder.taxTotal)));
             if (netSaleRev > 0) editEntries.push({ accountCode: '4001_SALES', accountName: 'jewellery Sales Revenue', debit: 0, credit: netSaleRev });
             if (Number(updatedOrder.taxTotal) > 0) editEntries.push({ accountCode: '2200_GST_OUTPUT', accountName: 'GST Output Payable', debit: 0, credit: roundTo2(updatedOrder.taxTotal) });
 
-            const editTenderTotal = roundTo2(totalCash + totalOnline + totalCredit);
+            const editTenderTotal = roundTo2(totalCash + totalCard + totalUpi + totalCredit);
             const editDiff = roundTo2(Number(updatedOrder.grandTotal) - editTenderTotal);
             if (Math.abs(editDiff) > 0.01 && Math.abs(editDiff) <= 10) {
                 editEntries.push({

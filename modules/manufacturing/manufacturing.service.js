@@ -252,7 +252,7 @@ const issueMaterials = async (tenantId, orderId, payload, userId) => {
       throw ApiError.badRequest(`Cannot issue materials to job card in "${mfo.status}" status`);
     }
     const { assertPeriodUnlocked } = require('../accounting/accounting.service');
-    await assertPeriodUnlocked(tx, tenantId, new Date());
+    await assertPeriodUnlocked(tenantId, new Date());
 
     const purityUsed = metalPurity || mfo.targetPurity;
     const fineIssued = Number(toPureGoldGrams(Number(metalGrams), purityUsed).toFixed(3));
@@ -621,7 +621,7 @@ const payKarigarLabour = async (tenantId, storeId, karigarId, payload, userId) =
     const karigar = await tx.karigar.findFirst({ where: { id: karigarId, tenantId } });
     if (!karigar) throw ApiError.notFound('Karigar not found in your shop');
     const { assertPeriodUnlocked } = require('../accounting/accounting.service');
-    await assertPeriodUnlocked(tx, tenantId, new Date());
+    await assertPeriodUnlocked(tenantId, new Date());
 
     const method = String(paymentMethod).toLowerCase();
     let finalNotes = notes || `Labour payout to ${karigar.name}`;
@@ -728,7 +728,7 @@ const cancelJobCard = async (tenantId, orderId, reason = 'Cancelled by manager',
     if (mfo.status === 'completed') throw ApiError.badRequest('Completed job card cannot be cancelled');
     if (mfo.status === 'cancelled') throw ApiError.badRequest('Job card is already cancelled');
     const { assertPeriodUnlocked } = require('../accounting/accounting.service');
-    await assertPeriodUnlocked(tx, tenantId, new Date());
+    await assertPeriodUnlocked(tenantId, new Date());
 
     const issuedGrams = Number(mfo.issuedMetalGrams || 0);
     if (issuedGrams > 0) {

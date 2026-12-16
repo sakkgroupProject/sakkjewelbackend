@@ -2,6 +2,7 @@ const paymentService = require('./payment.service');
 const ApiResponse = require('../../utils/ApiResponse');
 const ApiError = require('../../utils/ApiError');
 const prisma = require('../../config/prisma');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 const { asyncHandler } = require('../../middlewares/error.middleware');
 const { buildMinimalPdfBuffer, escapeCsvCell } = require('../../utils/documentExport');
 
@@ -50,12 +51,14 @@ const getMyPayments = asyncHandler(async (req, res) => {
 });
 
 const getAllPayments = asyncHandler(async (req, res) => {
-  const { status, userId } = req.query;
+  const { status, userId, startDate, endDate } = req.query;
 
   const where = { tenantId: req.tenantId };
   if (req.branchId) where.storeId = req.branchId;
   if (status) where.paymentStatus = status.toLowerCase();
   if (userId) where.userId = userId;
+  const dateFilter = parseDateRangeFilter(startDate, endDate);
+  if (dateFilter) where.createdAt = dateFilter;
 
   const payments = await prisma.order.findMany({
     where,

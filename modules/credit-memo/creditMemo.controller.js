@@ -4,6 +4,8 @@ const { CACHE_KEYS } = require('../../utils/constants');
 const { recordTransactionPrisma } = require('../accounting/customer-ledger.service');
 const cashbookService = require('../accounting/cashbook.service');
 const ApiResponse = require('../../utils/ApiResponse');
+const ApiError = require('../../utils/ApiError');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 const { asyncHandler } = require('../../middlewares/error.middleware');
 const { validateAndCheckDuplicateUtr, isNeftOrBankTransfer } = require('../../utils/utrValidator');
 const { generateCreditMemoNumber } = require('../../utils/invoiceNumberGenerator');
@@ -24,22 +26,10 @@ const getAllCreditMemos = asyncHandler(async (req, res) => {
         where.shopId = req.shopCode;
     }
     if (req.query.status) where.status = req.query.status;
-    if (req.query.startDate && req.query.endDate) {
-        let start = new Date(req.query.startDate);
-        let end = new Date(req.query.endDate);
-        if (isNaN(start.getTime())) start = new Date();
-        if (isNaN(end.getTime())) end = new Date();
-        if (typeof req.query.endDate === 'string' && req.query.endDate.length <= 10) {
-            end.setHours(23, 59, 59, 999);
-        }
-        if (start > end) { const tmp = start; start = end; end = tmp; }
-        where.createdAt = { gte: start, lte: end };
+    if (req.query.startDate || req.query.endDate) {
+        where.createdAt = parseDateRangeFilter(req.query.startDate, req.query.endDate);
     } else if (req.query.date) {
-        const start = new Date(req.query.date);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(req.query.date);
-        end.setHours(23, 59, 59, 999);
-        where.createdAt = { gte: start, lte: end };
+        where.createdAt = parseDateRangeFilter(req.query.date, req.query.date);
     }
     if (req.query.search) {
         where.OR = [
@@ -53,7 +43,7 @@ const getAllCreditMemos = asyncHandler(async (req, res) => {
     const creditMemos = await prisma.creditMemo.findMany({
         where,
         include: {
-            customer: { select: { name: true, phone: true, email: true, addresses: true } },
+            customer: { select: { name: true, phone: true, email: true, addresses: true, panNumber: true, gstNumber: true } },
             createdBy: { select: { name: true } }
         },
         orderBy: { createdAt: 'desc' },
@@ -198,7 +188,17 @@ const createCreditMemo = asyncHandler(async (req, res) => {
     const storeId = req.branchId || null;
     const resolvedShopCode = req.shopCode || shop_id || 'MAIN';
 
-    await prisma.$transaction(async (tx) => {
+    if (customer) {
+        const customerExists = await prisma.user.findFirst({
+            where: { id: customer, tenantId },
+            select: { id: true }
+        });
+        if (!customerExists) {
+            throw ApiError.notFound('Customer not found in your shop');
+        }
+    }
+
+    const creditMemo = await prisma.$transaction(async (tx) => {
         let metalCode = 'GEN';
         if (validLinkedItems && validLinkedItems.length > 0) {
             const firstProduct = await tx.product.findFirst({
@@ -255,7 +255,7 @@ const createCreditMemo = asyncHandler(async (req, res) => {
         }
 
         if (!effectiveLockedRate || effectiveLockedRate <= 0) {
-            throw new Error(`Unable to determine gold rate for purity ${purityToUse}. Please enter rate manually.`);
+            throw ApiError.badRequest(`Unable to determine gold rate for purity ${purityToUse}. Please enter rate manually.`);
         }
 
         const additionalCash = Math.max(0, Number(req.body.cashAmount || 0));
@@ -467,8 +467,10 @@ const createCreditMemo = asyncHandler(async (req, res) => {
             console.error(`Error checking customer for Credit Memo email: ${e.message}`);
         }
 
-        ApiResponse.created(creditMemo, 'Credit Memo created successfully').send(res);
+        return creditMemo;
     });
+
+    ApiResponse.created(creditMemo, 'Credit Memo created successfully').send(res);
 });
 
 // Update Credit Memo (Limited to safe fields)
@@ -513,7 +515,7 @@ const deleteCreditMemo = asyncHandler(async (req, res) => {
 
     await prisma.$transaction(async (tx) => {
         const { assertPeriodUnlocked } = require('../accounting/accounting.service');
-        await assertPeriodUnlocked(tx, req.tenantId, creditMemo.createdAt || new Date());
+        await assertPeriodUnlocked(req.tenantId, creditMemo.createdAt || new Date());
         if (creditMemo.paymentMethod === 'gold_exchange' && Number(creditMemo.netMeltedGrams || 0) > 0 && tx.rawMetalStock) {
             const purity = creditMemo.exchangePurity || creditMemo.referencePurity || '22K';
             const storeRow = creditMemo.shopId
@@ -587,7 +589,7 @@ const sendRedemptionOtp = asyncHandler(async (req, res) => {
         return ApiResponse.error(`Credit Memo #${memoId} not found`, 404).send(res);
     }
 
-    if (memo.status !== 'active' || Number(memo.balance) <= 0) {
+    if (!['active', 'partially_used'].includes(memo.status) || Number(memo.balance) <= 0) {
         return ApiResponse.error(`Credit Memo #${memoId} is not active or has zero balance (Status: ${memo.status}, Balance: ₹${memo.balance})`, 400).send(res);
     }
 
@@ -597,7 +599,7 @@ const sendRedemptionOtp = asyncHandler(async (req, res) => {
     }
 
     const otpService = require('../../utils/otpService');
-    const otpKey = `credit_memo_otp_${memo.memoId}`;
+    const otpKey = `credit_memo_otp_${req.tenantId}:${memo.memoId}`;
     const otp = await otpService.generateAndStoreOTP(otpKey, 300, 'credit_memo_redemption', customerPhone);
 
     const isSandbox = process.env.IS_SANDBOX === 'true' || process.env.NODE_ENV !== 'production';
@@ -636,7 +638,7 @@ const verifyRedemptionOtp = asyncHandler(async (req, res) => {
     }
 
     const otpService = require('../../utils/otpService');
-    const otpKey = `credit_memo_otp_${memo.memoId}`;
+    const otpKey = `credit_memo_otp_${req.tenantId}:${memo.memoId}`;
 
     let isValid = false;
     try {
@@ -682,9 +684,9 @@ const sendCombinedRedemptionOtp = asyncHandler(async (req, res) => {
         return ApiResponse.error('No matching credit memos found', 404).send(res);
     }
 
-    // Verify active status and positive balance
+    // Verify active / partially_used status and positive balance
     for (const memo of memos) {
-        if (memo.status !== 'active' || Number(memo.balance) <= 0) {
+        if (!['active', 'partially_used'].includes(memo.status) || Number(memo.balance) <= 0) {
             return ApiResponse.error(`Credit Memo #${memo.memoId} is not active or has zero balance (Status: ${memo.status}, Balance: ₹${memo.balance})`, 400).send(res);
         }
     }
@@ -701,10 +703,10 @@ const sendCombinedRedemptionOtp = asyncHandler(async (req, res) => {
     // Generate single 6-digit OTP for the customer
     const otp = await otpService.generateAndStoreOTP(cleanPhone, 300, 'credit_memo_redemption', cleanPhone);
 
-    // Also link each individual memoId in Redis to this OTP for unified compatibility
+    // Also link each individual memoId in Redis to this OTP scoped by tenantId
     if (cacheHelper) {
         for (const memo of memos) {
-            await cacheHelper.set(`${CACHE_KEYS.OTP}credit_memo_otp_${memo.memoId}`, otp, 300).catch(() => {});
+            await cacheHelper.set(`${CACHE_KEYS.OTP}credit_memo_otp_${req.tenantId}:${memo.memoId}`, otp, 300).catch(() => {});
         }
     }
 
@@ -761,11 +763,11 @@ const verifyCombinedRedemptionOtp = asyncHandler(async (req, res) => {
         } catch (e1) { }
     }
 
-    // 2. Fallback: Verify against any memoId key
+    // 2. Fallback: Verify against any tenant-scoped memoId key
     if (!isValid) {
         for (const m of memos) {
             try {
-                await otpService.verifyOTP(`credit_memo_otp_${m.memoId}`, String(otp).trim(), false);
+                await otpService.verifyOTP(`credit_memo_otp_${req.tenantId}:${m.memoId}`, String(otp).trim(), false);
                 isValid = true;
                 break;
             } catch (e2) { }
@@ -784,6 +786,7 @@ const verifyCombinedRedemptionOtp = asyncHandler(async (req, res) => {
     const { cacheHelper } = require('../../config');
     if (cacheHelper) {
         await cacheHelper.set(`credit_memo_auth_${token}`, {
+            tenantId: req.tenantId,
             customerId: memos[0].customerId,
             memoIds: cleanMemoIds,
             maxAmount: totalBalance,

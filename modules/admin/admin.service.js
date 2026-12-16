@@ -718,6 +718,8 @@ const getStockList = async (options = {}) => {
   if (search) {
     where.OR = [
       { sku: { contains: search, mode: 'insensitive' } },
+      { tagId: { contains: search, mode: 'insensitive' } },
+      { huid: { contains: search, mode: 'insensitive' } },
       { name: { contains: search, mode: 'insensitive' } },
       { description: { contains: search, mode: 'insensitive' } }
     ];
@@ -734,8 +736,9 @@ const getStockList = async (options = {}) => {
     prisma.product.findMany({
       where,
       select: {
-        id: true, name: true, sku: true, categoryId: true, metalDetails: true,
-        stock: true, price: true, purchasePrice: true, finalPrice: true,
+        id: true, name: true, sku: true, tagId: true, huid: true, categoryId: true,
+        category: { select: { id: true, name: true, slug: true } },
+        metalDetails: true, stock: true, price: true, purchasePrice: true, finalPrice: true,
         status: true, internalState: true, images: true
       },
       orderBy: status === 'low_stock' ? { stock: 'asc' } : { updatedAt: 'desc' },

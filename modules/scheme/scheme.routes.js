@@ -5,7 +5,7 @@ const { authenticate } = require('../../middlewares/auth.middleware');
 const { resolveTenantContext } = require('../../middlewares/tenantContext.middleware');
 const { resolveBranchContext } = require('../../middlewares/branchAccess.middleware');
 const { requireActiveSubscription, requireFeature } = require('../../middlewares/subscriptionGuard.middleware');
-const { checkPermission } = require('../../middlewares/rbac.middleware');
+const { checkPermission, checkAnyPermission } = require('../../middlewares/rbac.middleware');
 const { PERMISSIONS } = require('../../utils/constants');
 
 // Public generic scheme rules catalog
@@ -25,8 +25,8 @@ router.get('/:id/passbook-pdf', schemeController.downloadPassbookPdf);
 router.get('/:id/quote', schemeController.getRedemptionQuote);
 router.post('/:id/request-closure-otp', schemeController.requestClosureOTP);
 router.post('/:id/verify-closure-otp', schemeController.verifyClosureOTP);
-router.post('/:id/request-management-otp', schemeController.requestManagementClosureOTP);
-router.post('/:id/verify-management-otp', schemeController.verifyManagementClosureOTP);
+router.post('/:id/request-management-otp', checkAnyPermission([PERMISSIONS.SCHEME_MANAGE, PERMISSIONS.POS_BILLING, PERMISSIONS.SCHEME_VIEW]), schemeController.requestManagementClosureOTP);
+router.post('/:id/verify-management-otp', checkAnyPermission([PERMISSIONS.SCHEME_MANAGE, PERMISSIONS.POS_BILLING, PERMISSIONS.SCHEME_VIEW]), schemeController.verifyManagementClosureOTP);
 router.post('/:id/close-with-otp', schemeController.closeSchemeWithOTP);
 router.post('/process-expired', checkPermission(PERMISSIONS.SCHEME_MANAGE), schemeController.processExpiredSchemes);
 router.put('/:id', checkPermission(PERMISSIONS.SCHEME_MANAGE), schemeController.updateScheme);

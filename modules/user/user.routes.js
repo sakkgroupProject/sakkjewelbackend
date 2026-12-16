@@ -7,7 +7,7 @@ const erpVal = require('../../validations/erp.validation');
 const { authenticate } = require('../../middlewares/auth.middleware');
 const { resolveTenantContext } = require('../../middlewares/tenantContext.middleware');
 const { resolveBranchContext } = require('../../middlewares/branchAccess.middleware');
-const { checkPermission, resolveEffectivePermissions } = require('../../middlewares/rbac.middleware');
+const { checkPermission, checkAnyPermission, resolveEffectivePermissions } = require('../../middlewares/rbac.middleware');
 const { PERMISSIONS } = require('../../utils/constants');
 const { profileImageUpload } = require('../../middlewares/upload.middleware');
 
@@ -15,9 +15,9 @@ router.use(authenticate, resolveTenantContext);
 
 // Profile routes
 router.get('/profile', userController.getProfile);
-router.get('/phone', userController.getUserByPhone);
-router.get('/search', userController.searchCustomers);
-router.post('/quick-customer', resolveBranchContext({ required: false }), validate(erpVal.createQuickCustomer), userController.createQuickCustomer);
+router.get('/phone', checkAnyPermission([PERMISSIONS.CUSTOMER_VIEW, PERMISSIONS.POS_BILLING]), userController.getUserByPhone);
+router.get('/search', checkAnyPermission([PERMISSIONS.CUSTOMER_VIEW, PERMISSIONS.POS_BILLING]), userController.searchCustomers);
+router.post('/quick-customer', checkAnyPermission([PERMISSIONS.CUSTOMER_VIEW, PERMISSIONS.POS_BILLING]), resolveBranchContext({ required: false }), validate(erpVal.createQuickCustomer), userController.createQuickCustomer);
 router.put('/profile', userController.updateProfile);
 router.post('/profile/image', profileImageUpload, userController.uploadProfileImage);
 

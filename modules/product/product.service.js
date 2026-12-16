@@ -63,8 +63,8 @@ const getAllProducts = async (filters = {}, options = {}) => {
     // Show all product statuses (used by Admin)
   } else if (status) {
     where.status = status;
-  } else if (Object.keys(filters).length === 0) {
-    // Default to active, out_of_stock, and sold for public store
+  } else {
+    // Default to active, out_of_stock, and sold (exclude archived)
     where.status = { in: ['active', 'out_of_stock', 'sold'] };
   }
 
@@ -628,9 +628,10 @@ const updateProduct = async (productId, updateData, imagePaths = [], imagesToDel
     });
   }
 
-  // Clear caches: detail and listings
-  await cacheHelper.del(`${CACHE_KEYS.PRODUCT_DETAIL}${productId}`);
-  await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}*`);
+  // Clear caches: detail and listings (tenant-scoped)
+  const effectiveTenant = tenantId || updatedProduct.tenantId || 'global';
+  await cacheHelper.del(`${CACHE_KEYS.PRODUCT_DETAIL}${effectiveTenant}:${productId}`);
+  await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}${effectiveTenant}:*`);
 
   return updatedProduct;
 };
@@ -691,9 +692,10 @@ const deleteProduct = async (productId, userId = null, tenantId = null) => {
     }
   }
 
-  // Clear caches: detail and listings
-  await cacheHelper.del(`${CACHE_KEYS.PRODUCT_DETAIL}${productId}`);
-  await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}*`);
+  // Clear caches: detail and listings (tenant-scoped)
+  const effectiveTenant = tenantId || product.tenantId || 'global';
+  await cacheHelper.del(`${CACHE_KEYS.PRODUCT_DETAIL}${effectiveTenant}:${productId}`);
+  await cacheHelper.delPattern(`${CACHE_KEYS.PRODUCT_DETAIL}${effectiveTenant}:*`);
 
   logger.info(`Product deleted: ${productId}`);
 };

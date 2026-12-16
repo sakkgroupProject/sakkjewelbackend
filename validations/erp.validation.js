@@ -70,8 +70,9 @@ const processPosReturn = {
 const releaseReturnQC = {
   params: Joi.object({ returnId: nonEmptyStr.required() }).unknown(true),
   body: Joi.object({
-    qcStatus: Joi.string().valid('RESTOCK', 'MELT', 'DAMAGED', 'passed', 'rejected', 'restock', 'melt', 'damaged').required()
-  }).unknown(true)
+    qcStatus: Joi.string().valid('RESTOCK', 'MELT', 'DAMAGED', 'passed', 'rejected', 'restock', 'restocked', 'melt', 'melted', 'damaged').optional(),
+    outcome: Joi.string().valid('RESTOCK', 'MELT', 'DAMAGED', 'passed', 'rejected', 'restock', 'restocked', 'melt', 'melted', 'damaged').optional()
+  }).or('qcStatus', 'outcome').unknown(true)
 };
 
 const createShowroomMemo = {

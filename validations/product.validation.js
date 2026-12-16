@@ -4,7 +4,7 @@ const { METAL_TYPES, PRODUCT_STATUS } = require('../utils/constants');
 const createProduct = {
     body: Joi.object({
         name: Joi.string().required().trim().min(3).max(100),
-        description: Joi.string().required().min(10).max(2000),
+        description: Joi.string().allow('', null).max(2000).optional(),
         category: Joi.string().required(),
 
         // NEW STRUCTURED FIELDS

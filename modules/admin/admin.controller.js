@@ -4,6 +4,7 @@ const ApiResponse = require('../../utils/ApiResponse');
 const { asyncHandler } = require('../../middlewares/error.middleware');
 const ApiError = require('../../utils/ApiError');
 const financeService = require('./finance.service');
+const { parseDateRangeFilter } = require('../../utils/dateRange');
 
 const adjustLoyaltyPoints = asyncHandler(async (req, res) => {
   const { points, reason } = req.body;
@@ -18,11 +19,14 @@ const getDashboard = asyncHandler(async (req, res) => {
 });
 
 const getAllOrders = asyncHandler(async (req, res) => {
-  const { page = 1, limit = 20, search, status, shop_id, ...otherFilters } = req.query;
+  const { page = 1, limit = 20, search, status, shop_id, startDate, endDate, ...otherFilters } = req.query;
   const filters = {
     ...otherFilters,
     tenantId: req.tenantId
   };
+
+  const dateFilter = parseDateRangeFilter(startDate, endDate);
+  if (dateFilter) filters.createdAt = dateFilter;
 
   if (req.branchId && !req.membership?.canAccessAllBranches) {
     filters.shop_id = req.branchId;
