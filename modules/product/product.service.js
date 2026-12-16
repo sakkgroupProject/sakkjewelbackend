@@ -312,17 +312,17 @@ const getProductById = async (productId, tenantId = null) => {
   return productData;
 };
 
-const generateSkuAndTagId = async (productData) => {
-  // Use product category or string parsing to generate CS-GEN-GOL-X-123456
+const generateSkuAndTagId = async (productData, shopPrefix = 'SK') => {
+  const cleanPrefix = String(shopPrefix || 'SK').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6) || 'SK';
   const categoryCode = 'GEN';
   const metalCode = productData.metalDetails?.metalType ? productData.metalDetails.metalType.substring(0, 3).toUpperCase() : 'GEN';
-  const firstLetter = (productData.name || 'X').charAt(0).toUpperCase();
+  const firstLetter = (productData.name || 'X').replace(/[^A-Za-z0-9]/g, '').charAt(0).toUpperCase() || 'X';
 
   const randomPartSku = crypto.randomInt(100000, 1000000); // 6-digit random
-  const sku = `CS-${categoryCode}-${metalCode}-${firstLetter}-${randomPartSku}`;
+  const sku = `${cleanPrefix}-${categoryCode}-${metalCode}-${firstLetter}-${randomPartSku}`;
 
   const randomPartTag = crypto.randomInt(100000, 1000000);
-  const tagId = `CS-${categoryCode}-${metalCode}-${firstLetter}-${randomPartTag}`;
+  const tagId = `${cleanPrefix}-${categoryCode}-${metalCode}-${firstLetter}-${randomPartTag}`;
 
   return { sku, tagId };
 };
@@ -331,7 +331,7 @@ const createProduct = async (productData, imagePaths = [], userId = null, tenant
   const resolvedTenantId = tenantId || productData.tenantId;
   if (!resolvedTenantId) throw ApiError.forbidden('Tenant context is required to create product');
 
-  const { sku, tagId } = await generateSkuAndTagId(productData);
+  const { sku, tagId } = await generateSkuAndTagId(productData, shopCode || productData.shopId || 'SK');
   const finalSku = productData.sku || sku;
   const finalTagId = productData.tagId || tagId;
 
