@@ -35,11 +35,21 @@ exports.createCustomOrder = asyncHandler(async (req, res) => {
   const tenantId = req.tenantId;
   const storeId = req.branchId || req.user.homeBranchId || null;
 
+  const targetCustomerId = payload.customerId || req.user.id;
+  if (payload.customerId) {
+    const customerExists = await prisma.user.findFirst({
+      where: { id: payload.customerId, tenantId }
+    });
+    if (!customerExists) {
+      throw new ApiError(404, 'Selected customer does not belong to this shop');
+    }
+  }
+
   const customOrderData = {
     tenantId,
     storeId,
     jewelryType: payload.jewelryType,
-    customerId: payload.customerId || req.user.id,
+    customerId: targetCustomerId,
     status: payload.status || 'Draft',
     metalPreferences: payload.metalPreferences || {},
     stonePreferences: payload.stonePreferences || {},
@@ -85,7 +95,8 @@ exports.createCustomOrder = asyncHandler(async (req, res) => {
       orderNumber,
       description: payload.description || `Custom ${payload.jewelryType || 'jewellery'} Order`,
       estimatedPrice: calculatedTotal || 0
-    }
+    },
+    include: { customer: { select: { id: true, name: true, email: true, phone: true } } }
   });
 
   if (payload.customerEmail) {
@@ -229,7 +240,8 @@ exports.updateCustomOrder = asyncHandler(async (req, res) => {
 
   const updatedCustomOrder = await prisma.customOrder.update({
     where: { id: customOrder.id },
-    data: updateData
+    data: updateData,
+    include: { customer: { select: { id: true, name: true, email: true, phone: true } } }
   });
 
   res.status(200).json({
@@ -247,6 +259,26 @@ exports.getAllCustomOrders = asyncHandler(async (req, res) => {
   const where = { tenantId: req.tenantId };
   if (req.query.status) where.status = req.query.status;
   if (req.branchId) where.storeId = req.branchId;
+  if (req.query.search) {
+    const q = String(req.query.search).trim();
+    if (q) {
+      where.OR = [
+        { orderNumber: { contains: q, mode: 'insensitive' } },
+        { jewelryType: { contains: q, mode: 'insensitive' } },
+        { customer: { name: { contains: q, mode: 'insensitive' } } },
+        { customer: { phone: { contains: q, mode: 'insensitive' } } }
+      ];
+    }
+  }
+  if (req.query.from || req.query.to) {
+    where.createdAt = {};
+    if (req.query.from) where.createdAt.gte = new Date(req.query.from);
+    if (req.query.to) {
+      const toDate = new Date(req.query.to);
+      toDate.setHours(23, 59, 59, 999);
+      where.createdAt.lte = toDate;
+    }
+  }
 
   const total = await prisma.customOrder.count({ where });
 

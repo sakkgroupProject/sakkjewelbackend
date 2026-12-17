@@ -20,7 +20,8 @@ const verifyPayment = asyncHandler(async (req, res) => {
 
 const refundPayment = asyncHandler(async (req, res) => {
   const { orderId } = req.params;
-  const result = await paymentService.handleRefund(orderId, req.tenantId);
+  const { amount, reason } = req.body || {};
+  const result = await paymentService.handleRefund(orderId, req.tenantId, { amount, reason });
   ApiResponse.success(result, 'Refund processed successfully').send(res);
 });
 
@@ -51,7 +52,10 @@ const getMyPayments = asyncHandler(async (req, res) => {
 });
 
 const getAllPayments = asyncHandler(async (req, res) => {
-  const { status, userId, startDate, endDate } = req.query;
+  const { status, userId, startDate, endDate, search, sort } = req.query;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+  const skip = (page - 1) * limit;
 
   const where = { tenantId: req.tenantId };
   if (req.branchId) where.storeId = req.branchId;
@@ -59,17 +63,44 @@ const getAllPayments = asyncHandler(async (req, res) => {
   if (userId) where.userId = userId;
   const dateFilter = parseDateRangeFilter(startDate, endDate);
   if (dateFilter) where.createdAt = dateFilter;
+  if (search && String(search).trim()) {
+    const q = String(search).trim();
+    where.OR = [
+      { orderNumber: { contains: q, mode: 'insensitive' } },
+      { razorpayPaymentId: { contains: q, mode: 'insensitive' } },
+      { user: { name: { contains: q, mode: 'insensitive' } } },
+      { user: { phone: { contains: q, mode: 'insensitive' } } }
+    ];
+  }
 
-  const payments = await prisma.order.findMany({
-    where,
-    include: {
-      user: { select: { name: true, email: true, phone: true } },
-      items: { include: { product: { select: { name: true, price: true } } } }
-    },
-    orderBy: { createdAt: 'desc' }
-  });
+  let orderBy = { createdAt: 'desc' };
+  if (sort === 'oldest') orderBy = { createdAt: 'asc' };
+  else if (sort === 'amount_high') orderBy = { grandTotal: 'desc' };
+  else if (sort === 'amount_low') orderBy = { grandTotal: 'asc' };
 
-  ApiResponse.success(payments, 'All payments fetched').send(res);
+  const [totalItems, payments] = await Promise.all([
+    prisma.order.count({ where }),
+    prisma.order.findMany({
+      where,
+      include: {
+        user: { select: { name: true, email: true, phone: true } },
+        items: { include: { product: { select: { name: true, price: true } } } }
+      },
+      orderBy,
+      skip,
+      take: limit
+    })
+  ]);
+
+  ApiResponse.success({
+    payments,
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages: Math.max(1, Math.ceil(totalItems / limit))
+    }
+  }, 'All payments fetched').send(res);
 });
 
 const getPaymentByOrderId = asyncHandler(async (req, res) => {
