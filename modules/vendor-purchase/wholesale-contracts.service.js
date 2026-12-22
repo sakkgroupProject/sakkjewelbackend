@@ -337,14 +337,18 @@ const createMetalContract = async (tenantId, storeId = null, payload = {}, userI
  */
 const fixContractRate = async (tenantId, contractId, payload = {}, userId) => {
   const { gramsToFix, ratePerGram } = payload;
-  const rate = Number(ratePerGram);
-  if (!rate || rate <= 0) throw ApiError.badRequest('Positive spot ratePerGram is required to fix rate');
 
   return await prisma.$transaction(async (tx) => {
     const c = await tx.metalRateContract.findFirst({ where: { id: contractId, tenantId } });
     if (!c) throw ApiError.notFound('Metal contract not found');
     if (['fixed', 'settled', 'cancelled'].includes(c.status)) {
       throw ApiError.badRequest(`Contract ${c.contractNumber} is already ${c.status}`);
+    }
+
+    const submittedRate = ratePerGram !== undefined && ratePerGram !== null && ratePerGram !== '' ? Number(ratePerGram) : 0;
+    const rate = submittedRate > 0 ? submittedRate : Number(c.lockedRatePerGram || 0);
+    if (!rate || rate <= 0) {
+      throw ApiError.badRequest('Positive ratePerGram is required to fix rate (no locked contract rate found)');
     }
 
     const remainingUnfixed = Number((Number(c.fineGrams) - Number(c.fixedGrams || 0)).toFixed(3));

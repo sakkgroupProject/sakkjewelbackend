@@ -132,7 +132,7 @@ const getPurchaseOrderById = async (id, tenantId = null) => {
   return po;
 };
 
-const updatePurchaseOrder = async (id, updateData, tenantId = null) => {
+const updatePurchaseOrder = async (id, updateData, tenantId = null, actor = null) => {
   const po = await prisma.purchaseOrder.findFirst({
     where: { id, ...(tenantId ? { tenantId } : {}) },
     include: { items: true }
@@ -141,6 +141,25 @@ const updatePurchaseOrder = async (id, updateData, tenantId = null) => {
 
   if (po.status === 'received' || po.status === 'cancelled') {
     throw ApiError.badRequest(`Cannot update a PO that is already ${po.status}`);
+  }
+
+  const isStatusChange =
+    updateData.status !== undefined &&
+    updateData.status !== null &&
+    updateData.status !== '' &&
+    updateData.status !== po.status;
+
+  if (isStatusChange) {
+    const actorRole = String(actor?.role || '').toLowerCase();
+    const isVendorOrStockist = actorRole === 'vendor' || actorRole === 'stockist';
+    const assignedVendorId = actor?.vendorId || actor?.id || null;
+    const isAssigned = isVendorOrStockist && assignedVendorId && String(assignedVendorId) === String(po.vendorId);
+
+    if (!isAssigned) {
+      throw ApiError.forbidden(
+        'Only the assigned vendor or stockist can update Purchase Order status. Owners have read-only status access.'
+      );
+    }
   }
 
   let totalAmount = Number(po.totalAmount);
@@ -164,15 +183,36 @@ const updatePurchaseOrder = async (id, updateData, tenantId = null) => {
       totalAmount = newItems.reduce((sum, item) => sum + item.totalPrice, 0);
     }
 
-    return await tx.purchaseOrder.update({
+    const updated = await tx.purchaseOrder.update({
       where: { id },
       data: {
-        status: updateData.status || po.status,
+        status: isStatusChange ? updateData.status : po.status,
         notes: updateData.notes !== undefined ? updateData.notes : po.notes,
         totalAmount
       },
       include: { items: true }
     });
+
+    if (isStatusChange && actor?.id && tx.audit) {
+      await tx.audit.create({
+        data: {
+          tenantId: po.tenantId,
+          storeId: po.storeId || null,
+          entityType: 'PurchaseOrder',
+          entityId: po.id,
+          action: 'PO_STATUS_UPDATE',
+          changes: {
+            oldStatus: po.status,
+            newStatus: updateData.status,
+            updatedByRole: actor.role || null,
+            updatedAt: new Date().toISOString()
+          },
+          performedById: actor.id
+        }
+      });
+    }
+
+    return updated;
   });
 };
 

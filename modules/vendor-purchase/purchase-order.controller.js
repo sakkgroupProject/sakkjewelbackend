@@ -26,7 +26,7 @@ const getPOById = asyncHandler(async (req, res) => {
 });
 
 const updatePO = asyncHandler(async (req, res) => {
-  const po = await poService.updatePurchaseOrder(req.params.id, req.body, req.tenantId);
+  const po = await poService.updatePurchaseOrder(req.params.id, req.body, req.tenantId, req.user);
   ApiResponse.success(po, 'PO updated successfully').send(res);
 });
 
@@ -61,8 +61,9 @@ const downloadPO = asyncHandler(async (req, res) => {
 
   res.set({
     'Content-Type': 'application/pdf',
-    'Content-Disposition': `attachment; filename=PO-${po.poNumber}.pdf`,
-    'Content-Length': pdfBuffer.length
+    'Content-Disposition': `attachment; filename="PO-${po.poNumber}.pdf"`,
+    'Content-Length': pdfBuffer.length,
+    'Cache-Control': 'no-store'
   });
 
   res.send(pdfBuffer);

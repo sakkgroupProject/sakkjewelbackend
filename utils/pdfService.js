@@ -10,7 +10,7 @@ const logger = require('./logger');
 const generatePDF = async (templateName, data, outputPath = null, options = {}) => {
   let browser;
   try {
-    const templatePath = path.join(process.cwd(), 'templates', `${templateName}.ejs`);
+    const templatePath = path.join(__dirname, '..', 'templates', `${templateName}.ejs`);
     const templateFormat = String(
       options.templateFormat || data?.templateFormat || data?.snapshot?.invoiceTemplateId || 'a4'
     ).toLowerCase();

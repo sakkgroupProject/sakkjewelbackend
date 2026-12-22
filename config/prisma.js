@@ -17,7 +17,7 @@ const usesCloudTls = Boolean(connectionString && /sslmode=require|neon\.tech|ama
 const pool = new Pool({
   connectionString,
   max: parseInt(process.env.PG_POOL_MAX, 10) || 15,
-  idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT_MS, 10) || 30000,
+  idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT_MS, 10) || 120000,
   connectionTimeoutMillis: parseInt(process.env.PG_CONNECT_TIMEOUT_MS, 10) || 30000,
   ...(usesCloudTls ? { ssl: { rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true' } } : {})
 });
@@ -60,8 +60,7 @@ prisma.$transaction = async (arg, txOptions) => {
       if (ctx.isPlatformAdmin) {
         await tx.$executeRaw`SELECT set_config('app.is_platform_admin', 'true', true)`;
       } else if (ctx.tenantId) {
-        await tx.$executeRaw`SELECT set_config('app.is_platform_admin', 'false', true)`;
-        await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${String(ctx.tenantId)}, true)`;
+        await tx.$executeRaw`SELECT set_config('app.is_platform_admin', 'false', true), set_config('app.current_tenant_id', ${String(ctx.tenantId)}, true)`;
       }
     }
     return await arg(tx);
