@@ -58,7 +58,10 @@ const dispatchStockTransfer = asyncHandler(async (req, res) => {
 });
 
 const receiveStockTransfer = asyncHandler(async (req, res) => {
-  const transfer = await branchService.receiveStockTransfer(req.tenantId, req.params.id, req.user.id);
+  const transfer = await branchService.receiveStockTransfer(req.tenantId, req.params.id, req.user.id, {
+    actorBranchId: req.branchId || req.user.homeBranchId || null,
+    actorRole: req.user.role || req.tenantMembership?.roleCode || ''
+  });
   ApiResponse.success(transfer, 'Stock transfer received').send(res);
 });
 

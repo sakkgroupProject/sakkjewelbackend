@@ -329,32 +329,36 @@ const calculateCartPrice = async (items, storeId, lockedGoldRate = null, creditM
         // Case C (Gold jewellery containing diamonds: eligibleGoldWeight = net metal weight, diamond value separate)
         const hasMetal = Boolean(metalDetails && metalDetails.metalType);
         const rawMetalType = hasMetal ? String(metalDetails.metalType).trim().toLowerCase() : '';
-        const isGoldMetal = rawMetalType === 'gold';
-        const productPurity = (hasMetal && metalDetails.purity) ? String(metalDetails.purity).trim() : '22K';
+        const isGoldMetal = ['gold', 'rose_gold', 'white_gold', 'two_tone'].includes(rawMetalType);
+        const isSilverOrPlatinum = rawMetalType === 'silver' || rawMetalType === 'platinum';
+        const isPreciousMetal = isGoldMetal || isSilverOrPlatinum;
+        const productPurity = (hasMetal && metalDetails.purity) ? String(metalDetails.purity).trim() : (isGoldMetal ? '22K' : '');
         const prodKarat = toDecimal(parseKarat(productPurity));
 
         let netWeight = 0;
         let eligibleGoldWeight = new Decimal(0);
         let productPureGoldReq = new Decimal(0);
 
-        if (isGoldMetal) {
+        if (isPreciousMetal) {
             if (metalDetails?.netWeight && Number(metalDetails.netWeight) > 0) {
                 netWeight = Number(metalDetails.netWeight);
             } else if (grossWeight > 0) {
                 netWeight = roundTo3(Math.max(0, grossWeight - totalStoneWeight));
             }
-            const qty = Number(item.quantity) || 1;
-            eligibleGoldWeight = toDecimal(netWeight).times(qty);
-            productPureGoldReq = eligibleGoldWeight.times(prodKarat).dividedBy(24);
-            totalCartPureGoldRequirement = totalCartPureGoldRequirement.plus(productPureGoldReq);
+            if (isGoldMetal) {
+                const qty = Number(item.quantity) || 1;
+                eligibleGoldWeight = toDecimal(netWeight).times(qty);
+                productPureGoldReq = eligibleGoldWeight.times(prodKarat).dividedBy(24);
+                totalCartPureGoldRequirement = totalCartPureGoldRequirement.plus(productPureGoldReq);
+            }
         } else {
-            // Diamond-only or non-gold: eligible gold weight is strictly ZERO!
+            // Diamond-only or artificial: eligible gold weight is strictly ZERO!
             netWeight = 0;
             eligibleGoldWeight = new Decimal(0);
             productPureGoldReq = new Decimal(0);
         }
 
-        // Fetch latest live approved rate for this product's purity
+        // Fetch latest live approved rate for this product's metal & purity
         let currentPurityRate = toDecimal(0);
         if (isGoldMetal) {
             const currentRateDoc = await prisma.goldRate.findFirst({
@@ -383,6 +387,25 @@ const calculateCartPrice = async (items, storeId, lockedGoldRate = null, creditM
                     currentPurityRate = toDecimal(base22k.ratePerGram).times(prodKarat).dividedBy(22);
                 }
             }
+        } else if (isSilverOrPlatinum) {
+            const currentRateDoc = await prisma.goldRate.findFirst({
+                where: {
+                    ...(tenantId ? { tenantId } : {}),
+                    metal: rawMetalType,
+                    purity: {
+                        equals: productPurity,
+                        mode: 'insensitive'
+                    }
+                },
+                orderBy: [
+                    { effectiveDate: 'desc' },
+                    { createdAt: 'desc' }
+                ]
+            });
+            if (!currentRateDoc) {
+                throw new ApiError(400, `Missing ${rawMetalType.toUpperCase()} rate for purity "${productPurity}". Please configure it in Metal Rates.`);
+            }
+            currentPurityRate = toDecimal(currentRateDoc.ratePerGram);
         }
 
         preparedItems.push({

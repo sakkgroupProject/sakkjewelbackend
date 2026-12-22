@@ -448,7 +448,7 @@ const dispatchStockTransfer = async (tenantId, transferId, dispatchedById) => {
   });
 };
 
-const receiveStockTransfer = async (tenantId, transferId, receivedById) => {
+const receiveStockTransfer = async (tenantId, transferId, receivedById, actor = {}) => {
   return await prisma.$transaction(async (tx) => {
     const transfer = await tx.stockTransfer.findFirst({
       where: { id: transferId, tenantId },
@@ -457,6 +457,16 @@ const receiveStockTransfer = async (tenantId, transferId, receivedById) => {
     if (!transfer) throw ApiError.notFound('Stock transfer not found');
     if (!['dispatched', 'in_transit'].includes(transfer.status)) {
       throw ApiError.badRequest(`Cannot receive transfer in status "${transfer.status}"`);
+    }
+
+    const isSuperAdmin = ['super_admin', 'platform_admin'].includes(String(actor.actorRole || '').toLowerCase());
+    if (!isSuperAdmin) {
+      if (actor.actorBranchId && actor.actorBranchId !== transfer.toStoreId) {
+        throw ApiError.forbidden('Only the receiving branch can confirm receipt of this stock transfer');
+      }
+      if (!actor.actorBranchId && transfer.fromStoreId === transfer.toStoreId) {
+        throw ApiError.forbidden('Receiving branch authorization is required');
+      }
     }
 
     for (const item of transfer.items) {

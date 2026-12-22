@@ -43,11 +43,19 @@ const getCategoryById = async (id, tenantId = null) => {
 
 const createCategory = async (categoryData, file, tenantId) => {
   if (!tenantId) throw ApiError.forbidden('Tenant context is required');
-  const { name, description, order, isActive } = categoryData;
-  const slug = slugify(name, { lower: true });
+  const { description, order, isActive } = categoryData;
+  const name = String(categoryData.name || '').trim();
+  if (!name) throw ApiError.badRequest('Category name is required');
+  const slug = slugify(name, { lower: true, strict: true });
 
   const existing = await prisma.category.findFirst({
-    where: { tenantId, OR: [{ name }, { slug }] }
+    where: {
+      tenantId,
+      OR: [
+        { name: { equals: name, mode: 'insensitive' } },
+        { slug: { equals: slug, mode: 'insensitive' } }
+      ]
+    }
   });
   if (existing) throw ApiError.conflict('Category already exists');
 
