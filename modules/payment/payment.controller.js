@@ -59,7 +59,6 @@ const getAllPayments = asyncHandler(async (req, res) => {
 
   const where = { tenantId: req.tenantId };
   if (req.branchId) where.storeId = req.branchId;
-  if (req.query.source) where.source = req.query.source;
   if (status) where.paymentStatus = status.toLowerCase();
   if (userId) where.userId = userId;
   const dateFilter = parseDateRangeFilter(startDate, endDate);
