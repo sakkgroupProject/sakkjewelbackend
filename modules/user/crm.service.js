@@ -80,12 +80,20 @@ const listComplaints = async (tenantId, { status, customerId } = {}) => {
   const where = { tenantId };
   if (status && status !== 'all') where.status = status;
   if (customerId) where.customerId = customerId;
-  return await prisma.customerComplaint.findMany({
+  const complaints = await prisma.customerComplaint.findMany({
     where,
-    include: { customer: { select: { id: true, name: true, phone: true } } },
     orderBy: { createdAt: 'desc' },
     take: 200
   });
+  const customerIds = [...new Set(complaints.map((c) => c.customerId).filter(Boolean))];
+  const customers = customerIds.length
+    ? await prisma.user.findMany({
+        where: { tenantId, id: { in: customerIds } },
+        select: { id: true, name: true, phone: true }
+      })
+    : [];
+  const customerMap = new Map(customers.map((u) => [u.id, u]));
+  return complaints.map((c) => ({ ...c, customer: customerMap.get(c.customerId) || null }));
 };
 
 const resolveComplaint = async (tenantId, complaintId, { status = 'resolved', resolutionNotes = '' }) => {
